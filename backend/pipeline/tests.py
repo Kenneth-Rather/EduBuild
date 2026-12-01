@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from unittest import TestCase
 
 from pipeline import llm
 from pipeline.orchestrator import run_pipeline
@@ -25,7 +25,7 @@ llm.USE_FAKE_AI = True
 LESSON = "When water gets very cold, it freezes into ice. When water gets very hot, it boils and turns into steam."
 
 
-class StageTests(SimpleTestCase):
+class StageTests(TestCase):
     def test_normal_next_step_is_allowed(self):
         self.assertTrue(can_move(QUEUED, READING))
 
@@ -39,7 +39,7 @@ class StageTests(SimpleTestCase):
         self.assertFalse(can_move(FAILED, READING))
 
 
-class FakeAITests(SimpleTestCase):
+class FakeAITests(TestCase):
     def test_writer_gives_back_questions(self):
         reply = llm.ask("writer", "any lesson text")
         data = json.loads(reply)
@@ -50,7 +50,7 @@ class FakeAITests(SimpleTestCase):
             llm.ask("chef", "hello")
 
 
-class OrchestratorTests(SimpleTestCase):
+class OrchestratorTests(TestCase):
     def test_lesson_becomes_checked_questions(self):
         run = run_pipeline(LESSON)
         self.assertEqual(run["step"], DONE)

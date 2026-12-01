@@ -1,14 +1,10 @@
-# EduBuild prototype backend
+# EduBuild FastAPI backend
 
-This backend implements the prototype flow:
+The backend exposes the existing game-generation API to the React frontend:
 
 ```text
-React -> Django -> question generator -> Django -> React
+React -> FastAPI -> question-generation pipeline -> SQLite
 ```
-
-It intentionally has no user accounts, lesson storage, or database models.
-The question generator is deterministic demo logic so the frontend flow can
-be demonstrated before the Claude integration is connected.
 
 ## Run it
 
@@ -16,12 +12,15 @@ From `backend`:
 
 ```powershell
 python -m pip install -r requirements.txt
-python manage.py runserver
+python -m uvicorn main:app --reload
 ```
+
+The API is available at `http://127.0.0.1:8000`. Interactive API
+documentation is available at `/docs`.
 
 ## Generate a game
 
-Send JSON:
+The existing `POST /api/generate-game/` endpoint accepts JSON:
 
 ```powershell
 Invoke-RestMethod -Method Post `
@@ -30,21 +29,19 @@ Invoke-RestMethod -Method Post `
   -Body '{"text":"The water cycle includes evaporation."}'
 ```
 
-The endpoint also accepts a multipart `.txt` upload in a field such as
-`lesson`.
+It also accepts a multipart `.txt` upload with the same `file`, `grade`,
+`difficulty`, `name`, and `username` fields used by the frontend. The response
+shape remains `{ "status": "success", "questions": [...] }`; failures return
+`{ "status": "error", "message": "..." }`.
+
+Game records continue to be stored in `db.sqlite3` in the existing
+`games_gamerecord` table.
 
 ## Test
 
+From `backend`:
+
 ```powershell
-python manage.py test
+python -m unittest discover -s . -p "*tests.py"
 ```
-
-## What each part does
-
-- `manage.py` is the terminal entry point for Django commands.
-- `edubuild/settings.py` contains the project's configuration.
-- `edubuild/urls.py` connects `/api/` to the game app.
-- `games/urls.py` connects `/api/generate-game/` to the view.
-- `games/views.py` receives the request, checks it, and returns JSON.
-- `games/services.py` creates the two demo questions.
 - `games/tests.py` sends sample requests and checks the responses.

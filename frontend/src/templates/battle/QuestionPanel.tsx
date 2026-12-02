@@ -131,9 +131,11 @@ function QuestionPanel({
               <p className="battle-feedback-title">
                 ✗ Ouch! The answer was <strong>{question.answer}</strong>.
               </p>
-              <p className="battle-feedback-source">
-                From the lesson: “{question.source}”
-              </p>
+              {question.source && (
+                <p className="battle-feedback-source">
+                  From the lesson: “{question.source}”
+                </p>
+              )}
               <button type="button" autoFocus onClick={onContinue}>
                 {continueLabel}
               </button>

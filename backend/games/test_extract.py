@@ -165,7 +165,10 @@ class MultiFileUploadTests(unittest.TestCase):
     def post(self, files):
         with patch("games.routes.record_game"), patch(
             "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
-        ) as generate:
+        ) as generate, patch(
+            "games.routes.run_playtest",
+            return_value={"playtest_id": "test-playtest-id", "status": "PASS"},
+        ):
             response = self.client.post("/api/generate-game/", files=files)
         return response, generate
 

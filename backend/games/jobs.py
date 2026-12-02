@@ -17,6 +17,7 @@ STAGES = [
     {"id": "writing", "label": "Writing questions"},
     {"id": "checking", "label": "Checking answers against the lesson"},
     {"id": "building", "label": "Building your game"},
+    {"id": "playtesting", "label": "Testing the game in a headless browser"},
 ]
 
 # Pipeline steps (pipeline/stages.py) -> the stage shown to the teacher.
@@ -81,8 +82,14 @@ def set_pipeline_step(job_id, step):
         set_stage(job_id, PIPELINE_TO_STAGE[step])
 
 
-def finish(job_id, questions):
-    _update(job_id, status="done", questions=questions)
+def finish(job_id, questions, playtest_id=None, playtest_status=None):
+    _update(
+        job_id,
+        status="done",
+        questions=questions,
+        playtest_id=playtest_id,
+        playtest_status=playtest_status,
+    )
 
 
 def fail(job_id, message, suggestion):

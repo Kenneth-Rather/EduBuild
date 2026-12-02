@@ -7,13 +7,16 @@ POST /api/generate-game/         older one-shot version: replies only when the g
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
 from starlette.datastructures import UploadFile
+from uuid import uuid4
 
 from accounts.services import current_teacher
 from database import record_game
 from games import jobs
 from games.extract import MAX_FILES, ExtractError, extract_text
+from games.playtest import list_reports, read_artifact, read_report, run_playtest
 from games.services import (
     BATTLE_NUM_QUESTIONS,
     GENRES,
@@ -26,6 +29,13 @@ from games.services import (
 
 
 router = APIRouter()
+
+
+class PlaytestRequest(BaseModel):
+    template_id: str = "trivia"
+    title: str = "Generated game"
+    questions: list[dict]
+    generation_job_id: str | None = None
 
 
 class RequestError(Exception):
@@ -95,6 +105,7 @@ def read_settings(request: Request, payload):
         "genre": genre,
         "grade": payload.get("grade", "3"),
         "difficulty": payload.get("difficulty", "Easy"),
+        "template_id": payload.get("template_id", "trivia"),
         "num_questions": num_questions,
         "username": form_data.get("username", "demo_user").strip()[:150] or "demo_user",
         "game_name": form_data.get("name", "").strip()[:255] or "Generated Trivia Game",
@@ -183,6 +194,19 @@ async def get_generation_job(job_id: str):
     return job
 
 
+@router.get("/generation-jobs/{job_id}/playtest")
+async def get_generation_job_playtest(job_id: str):
+    job = jobs.get_job(job_id)
+    if job is None:
+        return error_response("Generation job not found.", 404)
+    if not job.get("playtest_id"):
+        return error_response("The generation job does not have a playtest report yet.", 404)
+    report = read_report(job["playtest_id"])
+    if report is None:
+        return error_response("The playtest report could not be found.", 404)
+    return report
+
+
 def run_generation_job(job_id, text, uploads, settings):
     """Build the game in a background thread, updating the job's stage as it goes."""
     try:
@@ -205,7 +229,20 @@ def run_generation_job(job_id, text, uploads, settings):
 
         jobs.set_stage(job_id, "building")
         record_game(settings["username"], settings["game_name"])
-        jobs.finish(job_id, questions)
+        jobs.set_stage(job_id, "playtesting")
+        report = run_playtest(
+            playtest_id=job_id,
+            generation_job_id=job_id,
+            template_id=settings["template_id"],
+            title=settings["game_name"],
+            questions=questions,
+        )
+        jobs.finish(
+            job_id,
+            questions,
+            playtest_id=report["playtest_id"],
+            playtest_status=report["status"],
+        )
     except Exception as error:  # never leave the page spinning forever
         print(f"Generation job {job_id} crashed: {error!r}")
         jobs.fail(job_id, jobs.GENERIC_ERROR, jobs.TRY_AGAIN)
@@ -239,4 +276,52 @@ async def generate_game(request: Request):
         return error_response(error, 502, jobs.suggestion_for(error))
 
     record_game(teacher["email"], settings["game_name"])
-    return {"status": "success", "questions": questions}
+    playtest_id = uuid4().hex
+    report = run_playtest(
+        playtest_id=playtest_id,
+        template_id=settings["template_id"],
+        title=settings["game_name"],
+        questions=questions,
+    )
+    return {
+        "status": "success",
+        "questions": questions,
+        "playtest_id": report["playtest_id"],
+        "playtest_status": report["status"],
+    }
+
+
+@router.post("/playtests/", status_code=201)
+async def create_playtest_report(payload: PlaytestRequest):
+    playtest_id = uuid4().hex
+    report = await run_in_threadpool(
+        run_playtest,
+        playtest_id=playtest_id,
+        template_id=payload.template_id,
+        title=payload.title,
+        questions=payload.questions,
+        generation_job_id=payload.generation_job_id,
+    )
+    return report
+
+
+@router.get("/playtests/")
+async def get_playtest_reports():
+    return {"reports": list_reports()}
+
+
+@router.get("/playtests/{playtest_id}")
+async def get_playtest_report(playtest_id: str):
+    report = read_report(playtest_id)
+    if report is None:
+        return error_response("Playtest report not found.", 404)
+    return report
+
+
+@router.get("/playtests/{playtest_id}/artifacts/{artifact_type}")
+async def get_playtest_artifact(playtest_id: str, artifact_type: str):
+    path = read_artifact(playtest_id, artifact_type)
+    if path is None:
+        return error_response("Playtest artifact not found.", 404)
+    media_type = "video/webm" if artifact_type == "video" else "image/png"
+    return FileResponse(path, media_type=media_type, filename=path.name)

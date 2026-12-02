@@ -11,11 +11,20 @@ from fastapi.testclient import TestClient
 
 import database
 from accounts import services
+from games import playtest
 from main import app
 
 
 TEACHER_EMAIL = "teacher@example.com"
 TEACHER_PASSWORD = "correct-horse-battery"
+PLAYTEST_REPORT = {
+    "playtest_id": "test-playtest-id",
+    "template_id": "trivia",
+    "status": "PASS",
+    "checks": [],
+    "failure_summary": [],
+    "artifacts": {},
+}
 
 
 QUESTIONS = [
@@ -34,10 +43,15 @@ class GenerateGameTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp_directory = tempfile.TemporaryDirectory()
+        cls.artifact_directory = tempfile.TemporaryDirectory()
         cls.database_path_patcher = patch.object(
             database, "DATABASE_PATH", Path(cls.temp_directory.name) / "test.sqlite3"
         )
         cls.database_path_patcher.start()
+        cls.artifact_path_patcher = patch(
+            "games.playtest.ARTIFACTS_DIR", Path(cls.artifact_directory.name)
+        )
+        cls.artifact_path_patcher.start()
         database.initialize_database()
         cls.client_context = TestClient(app)
         cls.client = cls.client_context.__enter__()
@@ -51,13 +65,22 @@ class GenerateGameTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.client_context.__exit__(None, None, None)
+        cls.artifact_path_patcher.stop()
         cls.database_path_patcher.stop()
         cls.temp_directory.cleanup()
+        cls.artifact_directory.cleanup()
 
     def setUp(self):
+        self.playtest_patcher = patch(
+            "games.routes.run_playtest", return_value=PLAYTEST_REPORT
+        )
+        self.playtest_mock = self.playtest_patcher.start()
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             with connection:
                 connection.execute("DELETE FROM games_gamerecord")
+
+    def tearDown(self):
+        self.playtest_patcher.stop()
 
     def test_generate_game_from_json(self):
         with patch("games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)):
@@ -69,7 +92,15 @@ class GenerateGameTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "success", "questions": QUESTIONS})
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "success",
+                "questions": QUESTIONS,
+                "playtest_id": "test-playtest-id",
+                "playtest_status": "PASS",
+            },
+        )
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"
@@ -100,11 +131,38 @@ class GenerateGameTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "success")
         generate.assert_called_once_with("The water cycle.", "4", "Medium", 5)
+        self.playtest_mock.assert_called_once()
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"
             ).fetchone()
         self.assertEqual(record, (TEACHER_EMAIL, "Water Cycle Quiz"))
+
+    def test_unsupported_playtest_report_can_be_viewed(self):
+        with patch("games.routes.run_playtest", wraps=playtest.run_playtest):
+            response = self.client.post(
+                "/api/playtests/",
+                json={
+                    "template_id": "tower-defense",
+                    "title": "Defense lesson",
+                    "questions": QUESTIONS,
+                },
+            )
+
+        self.assertEqual(response.status_code, 201)
+        report = response.json()
+        self.assertEqual(report["status"], "FAIL")
+        self.assertFalse(report["frontend_ui_tested"])
+        self.assertEqual(
+            self.client.get(f"/api/playtests/{report['playtest_id']}").json(),
+            report,
+        )
+        reports = self.client.get("/api/playtests/").json()["reports"]
+        self.assertIn(report, reports)
+        artifact = self.client.get(
+            f"/api/playtests/{report['playtest_id']}/artifacts/video"
+        )
+        self.assertEqual(artifact.status_code, 404)
 
     def test_generate_game_from_urlencoded_form(self):
         with patch("games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)):

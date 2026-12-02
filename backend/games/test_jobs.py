@@ -50,7 +50,10 @@ class GenerationJobTests(unittest.TestCase):
 
         with patch("games.routes.record_game") as record, patch(
             "games.routes.generate_trivia_questions", side_effect=slow_generate
-        ):
+        ), patch(
+            "games.routes.run_playtest",
+            return_value={"playtest_id": "test-playtest-id", "status": "PASS"},
+        ) as playtest:
             response, body = self.start(
                 data={"name": "Bees", "num_questions": "3"},
                 files={"files": ("bees.txt", b"Bees make honey.", "text/plain")},
@@ -58,14 +61,20 @@ class GenerationJobTests(unittest.TestCase):
             job_id = body["job_id"]
             job_id_known.set()
             self.assertEqual(response.status_code, 202)
-            self.assertEqual([s["id"] for s in body["stages"]], ["reading", "writing", "checking", "building"])
+            self.assertEqual(
+                [stage["id"] for stage in body["stages"]],
+                ["reading", "writing", "checking", "building", "playtesting"],
+            )
             release.set()
             job = self.wait_until_finished(job_id)
 
         self.assertEqual(seen, ["reading", "writing", "checking"])
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["questions"], QUESTIONS)
+        self.assertEqual(job["playtest_status"], "PASS")
+        self.assertEqual(job["playtest_id"], "test-playtest-id")
         record.assert_called_once_with("demo_user", "Bees")
+        playtest.assert_called_once()
 
     def test_ai_error_keeps_the_stage_and_gives_a_suggestion(self):
         def failing_generate(text, grade, difficulty, num_questions, on_step):

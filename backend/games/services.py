@@ -5,12 +5,15 @@ This connects the API layer to the AI pipeline (the orchestrator in backend/pipe
 
 from pipeline.orchestrator import run_pipeline
 
-# How many questions the writer AI is asked for. The verifier may drop some
-# that the lesson doesn't support, so a game can end up with fewer.
+# How many questions the writer AI is asked for, unless the teacher picks a
+# number on Create Game. The verifier may drop some that the lesson doesn't
+# support, so a game can end up with fewer.
 NUM_QUESTIONS = 5
+MIN_QUESTIONS = 1
+MAX_QUESTIONS = 20
 
 
-def generate_trivia_questions(text, grade="3", difficulty="Easy"):
+def generate_trivia_questions(text, grade="3", difficulty="Easy", num_questions=NUM_QUESTIONS):
     """Run the AI pipeline on the lesson text.
 
     Returns (questions, error). On success, error is None. If the pipeline
@@ -18,7 +21,7 @@ def generate_trivia_questions(text, grade="3", difficulty="Easy"):
     is an empty list and error explains what went wrong.
     """
     run = run_pipeline(
-        text, grade=grade, difficulty=difficulty, num_questions=NUM_QUESTIONS
+        text, grade=grade, difficulty=difficulty, num_questions=num_questions
     )
     return run["questions"], run["error"]
 

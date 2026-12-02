@@ -4,10 +4,12 @@ import { useUppyState } from '@uppy/react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import {
+  DEFAULT_QUESTION_COUNT,
   DIFFICULTIES,
   GENRES,
   GRADES,
   PLACEHOLDER_GAME_ID,
+  QUESTION_COUNTS,
   type NewGame,
 } from '../api/games'
 import Button from '../components/Button'
@@ -24,6 +26,7 @@ function CreateGame() {
     DIFFICULTIES[0],
   )
   const [name, setName] = useState('')
+  const [numQuestions, setNumQuestions] = useState(DEFAULT_QUESTION_COUNT)
   // One Uppy instance for the life of the page, so files survive re-renders.
   const [uppy] = useState(createLessonUppy)
   const uppyFiles = useUppyState(uppy, (state) => state.files)
@@ -40,7 +43,14 @@ function CreateGame() {
       .map((file) => file.data)
       .filter((data): data is File => data instanceof File)
     // The request runs in the background; the Generating page shows progress.
-    startGeneration({ genre, grade, difficulty, name: name.trim(), files })
+    startGeneration({
+      genre,
+      grade,
+      difficulty,
+      name: name.trim(),
+      numQuestions,
+      files,
+    })
     navigate(`/games/${PLACEHOLDER_GAME_ID}/generating`)
   }
 
@@ -95,6 +105,21 @@ function CreateGame() {
             ))}
           </select>
         </label>
+        {genre === 'Trivia' && (
+          <label>
+            Number of questions
+            <select
+              value={numQuestions}
+              onChange={(e) => setNumQuestions(Number(e.target.value))}
+            >
+              {QUESTION_COUNTS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </fieldset>
 
       <fieldset>

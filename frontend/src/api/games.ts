@@ -9,12 +9,17 @@ import { API_URL } from './client'
 export const GENRES = ['Trivia'] as const
 export const GRADES = ['K', '1', '2', '3', '4', '5', '6'] as const
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const
+// Trivia only: how many questions the teacher can ask for. Must stay within
+// MIN_QUESTIONS..MAX_QUESTIONS in backend/games/services.py.
+export const QUESTION_COUNTS = [3, 5, 10, 15, 20] as const
+export const DEFAULT_QUESTION_COUNT = 5
 
 export type NewGame = {
   genre: (typeof GENRES)[number]
   grade: (typeof GRADES)[number]
   difficulty: (typeof DIFFICULTIES)[number]
   name: string // shown as the game's title
+  numQuestions: number // trivia only
   files: File[]
 }
 
@@ -38,6 +43,7 @@ export async function generateQuestions(
   for (const file of game.files) form.append('files', file)
   form.append('grade', game.grade)
   form.append('difficulty', game.difficulty)
+  form.append('num_questions', String(game.numQuestions))
   form.append('name', game.name)
   form.append('username', getStoredUsername())
 

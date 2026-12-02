@@ -7,7 +7,12 @@ from starlette.datastructures import UploadFile
 
 from database import record_game
 from games.extract import MAX_FILES, ExtractError, extract_text
-from games.services import generate_trivia_questions
+from games.services import (
+    MAX_QUESTIONS,
+    MIN_QUESTIONS,
+    NUM_QUESTIONS,
+    generate_trivia_questions,
+)
 
 
 router = APIRouter()
@@ -60,6 +65,20 @@ async def read_request_data(request: Request):
         return payload, "\n\n".join(texts), None
 
 
+def read_num_questions(payload):
+    """The teacher's question count (trivia), or the default. None if invalid."""
+    raw = payload.get("num_questions", NUM_QUESTIONS)
+    try:
+        count = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
+        return None
+    if not MIN_QUESTIONS <= count <= MAX_QUESTIONS:
+        return None
+    return count
+
+
 @router.post("/generate-game/")
 async def generate_game(request: Request):
     payload, uploaded_text, error = await read_request_data(request)
@@ -76,7 +95,15 @@ async def generate_game(request: Request):
 
     grade = payload.get("grade", "3")
     difficulty = payload.get("difficulty", "Easy")
-    questions, error = generate_trivia_questions(lesson_text, grade, difficulty)
+    num_questions = read_num_questions(payload)
+    if num_questions is None:
+        return error_response(
+            f"Number of questions must be between {MIN_QUESTIONS} and {MAX_QUESTIONS}.",
+            400,
+        )
+    questions, error = generate_trivia_questions(
+        lesson_text, grade, difficulty, num_questions
+    )
     if error:
         return error_response(error, 502)
 

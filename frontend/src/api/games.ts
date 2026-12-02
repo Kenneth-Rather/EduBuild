@@ -3,7 +3,6 @@
 // Calls to the backend's game endpoints.
 
 import type { TriviaGameData, TriviaQuestion } from "../types/trivia";
-import { getStoredUsername } from "./auth";
 import { API_URL } from "./client";
 
 export const GENRES = ["Trivia"] as const;
@@ -79,7 +78,6 @@ export async function startGenerationJob(
   form.append("difficulty", game.difficulty);
   form.append("num_questions", String(game.numQuestions));
   form.append("name", game.name);
-  form.append("username", getStoredUsername());
 
   const body = await requestJson(`${API_URL}/api/generation-jobs/`, {
     method: "POST",

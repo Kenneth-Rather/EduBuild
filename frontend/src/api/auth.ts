@@ -1,36 +1,66 @@
-// Placeholder login with DB - Jacklyn and Dylan
-
-// Calls to the backend's auth endpoints.
-// TODO: the Django backend has no auth endpoints yet. Until it does, these
-// pretend to succeed. When they exist, send the request and throw an
-// AuthError with one of the messages below for the matching failure.
+import { API_URL } from './client'
 
 export class AuthError extends Error {}
 
-export const WRONG_PASSWORD = 'Wrong email or password.'
-export const EMAIL_TAKEN = 'An account with this email already exists.'
+export class EmailNotVerifiedError extends AuthError {}
 
-const USERNAME_KEY = 'edubuild-database-username'
-
-function rememberUsername(username: string) {
-  try {
-    localStorage.setItem(USERNAME_KEY, username)
-  } catch {
-    // Saving a username is optional for the prototype.
-  }
+export type Teacher = {
+  id: number
+  name: string
+  email: string
 }
 
-export function getStoredUsername(): string {
-  try {
-    return localStorage.getItem(USERNAME_KEY) ?? 'demo_user'
-  } catch {
-    return 'demo_user'
-  }
+type AuthResponse = {
+  status?: string
+  message?: string
+  code?: string
+  teacher?: Teacher
 }
 
-export async function login(email: string, password: string): Promise<void> {
-  void password
-  rememberUsername(email.trim())
+const FALLBACK_MESSAGE = 'Something went wrong. Please try again.'
+
+async function send(
+  path: string,
+  method: 'GET' | 'POST',
+  data?: Record<string, string>,
+): Promise<{ ok: boolean; status: number; body: AuthResponse }> {
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/api/auth/${path}/`, {
+      method,
+      credentials: 'include',
+      headers: data ? { 'Content-Type': 'application/json' } : undefined,
+      body: data ? JSON.stringify(data) : undefined,
+    })
+  } catch {
+    throw new AuthError("Couldn't reach the server. Please try again.")
+  }
+
+  let body: AuthResponse
+  try {
+    body = await response.json()
+  } catch {
+    body = {}
+  }
+  return { ok: response.ok, status: response.status, body }
+}
+
+function throwFor(body: AuthResponse): never {
+  const message = body.message ?? FALLBACK_MESSAGE
+  if (body.code === 'email_not_verified') throw new EmailNotVerifiedError(message)
+  throw new AuthError(message)
+}
+
+async function post(path: string, data: Record<string, string> = {}) {
+  const result = await send(path, 'POST', data)
+  if (!result.ok) throwFor(result.body)
+  return result.body
+}
+
+export async function login(email: string, password: string): Promise<Teacher> {
+  const body = await post('login', { email, password })
+  if (!body.teacher) throw new AuthError(FALLBACK_MESSAGE)
+  return body.teacher
 }
 
 export async function register(
@@ -38,7 +68,26 @@ export async function register(
   email: string,
   password: string,
 ): Promise<void> {
-  void email
-  void password
-  rememberUsername(name.trim() || email.trim())
+  await post('register', { name, email, password })
+}
+
+export async function logout(): Promise<void> {
+  await post('logout')
+}
+
+export async function verifyEmail(token: string): Promise<string> {
+  const body = await post('verify-email', { token })
+  return body.message ?? 'Your email is verified. You can now log in.'
+}
+
+export async function resendVerification(email: string): Promise<string> {
+  const body = await post('resend-verification', { email })
+  return body.message ?? 'If that account still needs verifying, a new link is on its way.'
+}
+
+export async function fetchCurrentTeacher(): Promise<Teacher | null> {
+  const result = await send('me', 'GET')
+  if (result.status === 401) return null
+  if (!result.ok || !result.body.teacher) throwFor(result.body)
+  return result.body.teacher
 }

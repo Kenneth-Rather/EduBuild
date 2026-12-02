@@ -1,14 +1,18 @@
 """Tests for reading lesson files (PDF, scanned PDF, Word, PowerPoint, text)."""
 
 import io
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+import database
+from accounts import services
 from games.extract import ExtractError, extract_text
 from main import app
-from games.tests import QUESTIONS
+from games.tests import QUESTIONS, TEACHER_EMAIL, TEACHER_PASSWORD
 
 
 def make_text_pdf(text: str) -> bytes:
@@ -135,12 +139,28 @@ class MultiFileUploadTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # Making a game requires login, so use a throwaway database
+        # with a verified teacher, and log in as them.
+        cls.temp_directory = tempfile.TemporaryDirectory()
+        cls.database_path_patcher = patch.object(
+            database, "DATABASE_PATH", Path(cls.temp_directory.name) / "test.sqlite3"
+        )
+        cls.database_path_patcher.start()
+        database.initialize_database()
         cls.client_context = TestClient(app)
         cls.client = cls.client_context.__enter__()
+        teacher_id = services.register_teacher("Test Teacher", TEACHER_EMAIL, TEACHER_PASSWORD)
+        services.verify_email_token(services.create_verification_token(teacher_id))
+        cls.client.post(
+            "/api/auth/login/",
+            json={"email": TEACHER_EMAIL, "password": TEACHER_PASSWORD},
+        )
 
     @classmethod
     def tearDownClass(cls):
         cls.client_context.__exit__(None, None, None)
+        cls.database_path_patcher.stop()
+        cls.temp_directory.cleanup()
 
     def post(self, files):
         with patch("games.routes.record_game"), patch(

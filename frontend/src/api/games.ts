@@ -3,7 +3,6 @@
 // Calls to the backend's game endpoints.
 
 import type { TriviaGameData, TriviaQuestion } from '../types/trivia'
-import { getStoredUsername } from './auth'
 import { API_URL } from './client'
 
 export const GENRES = ['Trivia'] as const
@@ -37,12 +36,12 @@ export async function generateQuestions(
   form.append('grade', game.grade)
   form.append('difficulty', game.difficulty)
   form.append('name', game.name)
-  form.append('username', getStoredUsername())
 
   let response: Response
   try {
     response = await fetch(`${API_URL}/api/generate-game/`, {
       method: 'POST',
+      credentials: 'include',
       body: form,
     })
   } catch {

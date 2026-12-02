@@ -1,11 +1,12 @@
-// React context
 import { createContext } from 'react'
+import type { Teacher } from '../api/auth'
 
-// Placeholder auth: a flag in localStorage until the backend has real login.
 export type Auth = {
+  teacher: Teacher | null
   isLoggedIn: boolean
-  logIn: () => void
-  logOut: () => void
+  isLoading: boolean
+  logIn: (teacher: Teacher) => void
+  logOut: () => Promise<void>
 }
 
 export const AuthContext = createContext<Auth | null>(null)

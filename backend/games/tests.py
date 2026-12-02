@@ -10,7 +10,12 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import database
+from accounts import services
 from main import app
+
+
+TEACHER_EMAIL = "teacher@example.com"
+TEACHER_PASSWORD = "correct-horse-battery"
 
 
 QUESTIONS = [
@@ -36,6 +41,12 @@ class GenerateGameTests(unittest.TestCase):
         database.initialize_database()
         cls.client_context = TestClient(app)
         cls.client = cls.client_context.__enter__()
+        teacher_id = services.register_teacher("Mia", TEACHER_EMAIL, TEACHER_PASSWORD)
+        services.verify_email_token(services.create_verification_token(teacher_id))
+        cls.client.post(
+            "/api/auth/login/",
+            json={"email": TEACHER_EMAIL, "password": TEACHER_PASSWORD},
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -63,7 +74,16 @@ class GenerateGameTests(unittest.TestCase):
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"
             ).fetchone()
-        self.assertEqual(record, ("demo_user", "Generated Trivia Game"))
+        self.assertEqual(record, (TEACHER_EMAIL, "Generated Trivia Game"))
+
+    def test_generate_game_requires_login(self):
+        with TestClient(app) as anonymous_client:
+            response = anonymous_client.post(
+                "/api/generate-game/", json={"text": "Cats are mammals."}
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["message"], "Please log in to create a game.")
 
     def test_generate_game_from_frontend_multipart_upload(self):
         with patch("games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)) as generate:
@@ -73,7 +93,6 @@ class GenerateGameTests(unittest.TestCase):
                     "grade": "4",
                     "difficulty": "Medium",
                     "name": "Water Cycle Quiz",
-                    "username": "Mia",
                 },
                 files={"file": ("lesson.txt", b"The water cycle.", "text/plain")},
             )
@@ -85,7 +104,7 @@ class GenerateGameTests(unittest.TestCase):
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"
             ).fetchone()
-        self.assertEqual(record, ("Mia", "Water Cycle Quiz"))
+        self.assertEqual(record, (TEACHER_EMAIL, "Water Cycle Quiz"))
 
     def test_generate_game_from_urlencoded_form(self):
         with patch("games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)):

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 
+from accounts.services import current_teacher
 from database import record_game
 from games.services import generate_trivia_questions
 
@@ -54,6 +55,10 @@ async def read_request_data(request: Request):
 
 @router.post("/generate-game/")
 async def generate_game(request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return error_response("Please log in to create a game.", 401)
+
     payload, uploaded_text, error = await read_request_data(request)
     if error:
         return error_response(error, 400)
@@ -73,7 +78,6 @@ async def generate_game(request: Request):
         return error_response(error, 502)
 
     form_data = {} if is_json_request else payload
-    username = form_data.get("username", "demo_user").strip()[:150] or "demo_user"
     game_name = form_data.get("name", "").strip()[:255] or "Generated Trivia Game"
-    record_game(username, game_name)
+    record_game(teacher["email"], game_name)
     return {"status": "success", "questions": questions}

@@ -14,6 +14,7 @@ import MyGames from './pages/MyGames'
 import NotFound from './pages/NotFound'
 import Play from './pages/Play'
 import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
 import './App.css'
 
 // Loaded only when opened, so Uppy isn't downloaded on every other page.
@@ -32,6 +33,7 @@ function App() {
               <Route index element={<Landing />} />
               <Route path="login" element={<Login />} />
               <Route path="register" element={<Register />} />
+              <Route path="verify-email" element={<VerifyEmail />} />
 
               <Route element={<RequireAuth />}>
                 <Route path="dashboard" element={<MyGames />} />

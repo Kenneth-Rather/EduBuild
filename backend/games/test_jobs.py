@@ -1,14 +1,18 @@
 """Tests for generation with progress: /api/generation-jobs/."""
 
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+import database
+from accounts import services
 from games import jobs
-from games.tests import QUESTIONS
+from games.tests import QUESTIONS, TEACHER_EMAIL, TEACHER_PASSWORD
 from main import app
 from pipeline.stages import CHECKING, READING, WRITING_QUESTIONS
 
@@ -16,12 +20,27 @@ from pipeline.stages import CHECKING, READING, WRITING_QUESTIONS
 class GenerationJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # A throwaway database with one logged-in, verified teacher.
+        cls.temp_directory = tempfile.TemporaryDirectory()
+        cls.database_path_patcher = patch.object(
+            database, "DATABASE_PATH", Path(cls.temp_directory.name) / "test.sqlite3"
+        )
+        cls.database_path_patcher.start()
+        database.initialize_database()
         cls.client_context = TestClient(app)
         cls.client = cls.client_context.__enter__()
+        teacher_id = services.register_teacher("Mia", TEACHER_EMAIL, TEACHER_PASSWORD)
+        services.verify_email_token(services.create_verification_token(teacher_id))
+        cls.client.post(
+            "/api/auth/login/",
+            json={"email": TEACHER_EMAIL, "password": TEACHER_PASSWORD},
+        )
 
     @classmethod
     def tearDownClass(cls):
         cls.client_context.__exit__(None, None, None)
+        cls.database_path_patcher.stop()
+        cls.temp_directory.cleanup()
 
     def start(self, **kwargs):
         response = self.client.post("/api/generation-jobs/", **kwargs)
@@ -40,7 +59,7 @@ class GenerationJobTests(unittest.TestCase):
         job_id_known = threading.Event()
         release = threading.Event()
 
-        def slow_generate(text, grade, difficulty, num_questions, on_step):
+        def slow_generate(text, grade, difficulty, num_questions, on_step, genre):
             job_id_known.wait(2)
             for step in (READING, WRITING_QUESTIONS, CHECKING):
                 on_step(step)
@@ -65,10 +84,10 @@ class GenerationJobTests(unittest.TestCase):
         self.assertEqual(seen, ["reading", "writing", "checking"])
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["questions"], QUESTIONS)
-        record.assert_called_once_with("demo_user", "Bees")
+        record.assert_called_once_with(TEACHER_EMAIL, "Bees")
 
     def test_ai_error_keeps_the_stage_and_gives_a_suggestion(self):
-        def failing_generate(text, grade, difficulty, num_questions, on_step):
+        def failing_generate(text, grade, difficulty, num_questions, on_step, genre):
             on_step(READING)
             on_step(WRITING_QUESTIONS)
             return [], "The writer AI's answer was not in the right format."
@@ -115,6 +134,34 @@ class GenerationJobTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(body["message"], message)
                 self.assertTrue(body["suggestion"])
+
+    def test_job_requires_login(self):
+        with TestClient(app) as anonymous_client, patch(
+            "games.routes.generate_trivia_questions"
+        ) as generate:
+            response = anonymous_client.post(
+                "/api/generation-jobs/", json={"text": "Cats are mammals."}
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["message"], "Please log in to create a game.")
+        self.assertTrue(response.json()["suggestion"])
+        generate.assert_not_called()
+
+    def test_monster_battle_asks_for_twenty_questions(self):
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ) as generate, patch("games.routes.record_game"):
+            _, body = self.start(json={"text": "Bees make honey.", "genre": "Monster Battle"})
+            self.wait_until_finished(body["job_id"])
+
+        self.assertEqual(generate.call_args.args[3], 20)
+        self.assertEqual(generate.call_args.kwargs["genre"], "Monster Battle")
+
+    def test_unknown_genre_is_refused(self):
+        response, body = self.start(json={"text": "Bees.", "genre": "Racing"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(body["message"], "Racing isn't a game type we can make yet.")
 
     def test_unknown_job_says_what_to_do(self):
         response = self.client.get("/api/generation-jobs/does-not-exist")

@@ -99,7 +99,9 @@ class GenerateGameTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "success")
-        generate.assert_called_once_with("The water cycle.", "4", "Medium", 5)
+        generate.assert_called_once_with(
+            "The water cycle.", "4", "Medium", 5, genre="Trivia"
+        )
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"

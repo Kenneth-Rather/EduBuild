@@ -15,7 +15,10 @@ from database import record_game
 from games import jobs
 from games.extract import MAX_FILES, ExtractError, extract_text
 from games.services import (
+    BATTLE_NUM_QUESTIONS,
+    GENRES,
     MAX_QUESTIONS,
+    MONSTER_BATTLE,
     MIN_QUESTIONS,
     NUM_QUESTIONS,
     generate_trivia_questions,
@@ -71,8 +74,16 @@ async def read_request_data(request: Request):
 
 
 def read_settings(request: Request, payload):
-    """Grade, difficulty, number of questions, username and game name."""
-    num_questions = read_num_questions(payload)
+    """Genre, grade, difficulty, number of questions and game name."""
+    genre = payload.get("genre", "Trivia")
+    if genre not in GENRES:
+        raise RequestError(
+            f"{genre} isn't a game type we can make yet.",
+            "Pick " + " or ".join(GENRES) + " on Create Game.",
+        )
+    # Monster Battle needs enough questions for its 5 waves.
+    default_count = BATTLE_NUM_QUESTIONS if genre == MONSTER_BATTLE else NUM_QUESTIONS
+    num_questions = read_num_questions(payload, default_count)
     if num_questions is None:
         raise RequestError(
             f"Number of questions must be between {MIN_QUESTIONS} and {MAX_QUESTIONS}.",
@@ -81,6 +92,7 @@ def read_settings(request: Request, payload):
     is_json = request.headers.get("content-type", "").startswith("application/json")
     form_data = {} if is_json else payload
     return {
+        "genre": genre,
         "grade": payload.get("grade", "3"),
         "difficulty": payload.get("difficulty", "Easy"),
         "num_questions": num_questions,
@@ -89,9 +101,9 @@ def read_settings(request: Request, payload):
     }
 
 
-def read_num_questions(payload):
+def read_num_questions(payload, default=NUM_QUESTIONS):
     """The teacher's question count (trivia), or the default. None if invalid."""
-    raw = payload.get("num_questions", NUM_QUESTIONS)
+    raw = payload.get("num_questions", default)
     try:
         count = int(raw)
     except (TypeError, ValueError):
@@ -137,6 +149,14 @@ def no_lesson_error():
 
 @router.post("/generation-jobs/", status_code=202)
 async def start_generation_job(request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return error_response(
+            "Please log in to create a game.",
+            401,
+            "Log in (or create an account), then generate the game again.",
+        )
+
     try:
         payload, text, uploads = await read_request_data(request)
         settings = read_settings(request, payload)
@@ -145,6 +165,7 @@ async def start_generation_job(request: Request):
     except RequestError as error:
         return error_response(str(error), 400, error.suggestion)
 
+    settings["username"] = teacher["email"]
     job_id = jobs.create_job()
     jobs.start_in_background(run_generation_job, job_id, text, uploads, settings)
     return {"status": "accepted", "job_id": job_id, "stages": jobs.STAGES}
@@ -177,6 +198,7 @@ def run_generation_job(job_id, text, uploads, settings):
             settings["difficulty"],
             settings["num_questions"],
             on_step=lambda step: jobs.set_pipeline_step(job_id, step),
+            genre=settings["genre"],
         )
         if error:
             return jobs.fail(job_id, error, jobs.suggestion_for(error))
@@ -207,7 +229,11 @@ async def generate_game(request: Request):
         return error_response(str(error), 400, error.suggestion)
 
     questions, error = generate_trivia_questions(
-        lesson_text, settings["grade"], settings["difficulty"], settings["num_questions"]
+        lesson_text,
+        settings["grade"],
+        settings["difficulty"],
+        settings["num_questions"],
+        genre=settings["genre"],
     )
     if error:
         return error_response(error, 502, jobs.suggestion_for(error))

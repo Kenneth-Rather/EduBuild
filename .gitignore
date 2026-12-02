@@ -16,3 +16,10 @@ node_modules/
 # Playtest recordings and reports
 backend/artifacts/
 
+
+# Mystic Woods game art: licence forbids redistribution (see frontend/public/assets/README.md)
+frontend/public/assets/mystic-woods/
+frontend/public/assets/mystic_woods*
+
+# macOS Finder folder settings
+.DS_Store

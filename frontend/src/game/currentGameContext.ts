@@ -2,7 +2,7 @@
 
 import { createContext } from 'react'
 import type { GenerationStage, NewGame } from '../api/games'
-import type { TriviaGameData } from '../types/trivia'
+import type { GeneratedGame } from '../types/questions'
 
 // The game being generated or played in this browser tab. Lives only in
 // memory until the backend has a database: refreshing the page loses it.
@@ -11,7 +11,7 @@ export type CurrentGame = {
   status: 'generating' | 'done' | 'error'
   stages: GenerationStage[] // every step of building the game, in order
   stage: string // id of the step it's on (or the one that failed)
-  data?: TriviaGameData // set when status is 'done'
+  data?: GeneratedGame // set when status is 'done'
   error?: string // set when status is 'error'
   suggestion?: string // what the teacher can try next, when status is 'error'
 }

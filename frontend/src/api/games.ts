@@ -29,11 +29,13 @@ export class GameApiError extends Error {}
 export async function generateQuestions(
   game: NewGame,
 ): Promise<TriviaGameData> {
-  const file = game.files[0]
-  if (!file) throw new GameApiError('Please upload a .txt lesson file.')
+  if (game.files.length === 0) {
+    throw new GameApiError('Please upload a lesson file.')
+  }
 
   const form = new FormData()
-  form.append('file', file)
+  // The backend reads every file and combines their text into one lesson.
+  for (const file of game.files) form.append('files', file)
   form.append('grade', game.grade)
   form.append('difficulty', game.difficulty)
   form.append('name', game.name)

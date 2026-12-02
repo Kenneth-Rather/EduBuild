@@ -113,14 +113,14 @@ class GenerateGameTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["message"], "Request body must contain valid JSON.")
 
-    def test_non_text_upload_is_rejected(self):
+    def test_unsupported_file_type_is_rejected(self):
         response = self.client.post(
             "/api/generate-game/",
-            files={"file": ("lesson.pdf", b"not a text file", "application/pdf")},
+            files={"file": ("lesson.doc", b"old word file", "application/msword")},
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["message"], "Uploaded files must use the .txt extension.")
+        self.assertIn("isn't a supported file type", response.json()["message"])
 
     def test_non_utf8_text_upload_is_rejected(self):
         response = self.client.post(
@@ -131,7 +131,7 @@ class GenerateGameTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json()["message"],
-            "Uploaded text files must use UTF-8 encoding.",
+            "lesson.txt must be saved as UTF-8 text.",
         )
 
     def test_non_post_method_returns_existing_error_shape(self):

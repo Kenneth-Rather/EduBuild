@@ -1,10 +1,12 @@
 """HTTP routes for game generation."""
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 
 from database import record_game
+from games.extract import MAX_FILES, ExtractError, extract_text
 from games.services import generate_trivia_questions
 
 
@@ -19,7 +21,7 @@ def error_response(message: str, status_code: int):
 
 
 async def read_request_data(request: Request):
-    """Read lesson text and settings from JSON, form, or uploaded text."""
+    """Read lesson text and settings from JSON, a form, or up to 3 uploaded files."""
     content_type = request.headers.get("content-type", "")
     if content_type.startswith("application/json"):
         try:
@@ -31,25 +33,31 @@ async def read_request_data(request: Request):
         return payload, None, None
 
     async with request.form() as form:
-        uploaded_file = next(
-            (value for value in form.values() if isinstance(value, UploadFile)),
-            None,
-        )
+        # multi_items() keeps every file, even when several share a field name.
+        uploads = [
+            value for _, value in form.multi_items() if isinstance(value, UploadFile)
+        ]
         payload = {
             key: value
-            for key, value in form.items()
+            for key, value in form.multi_items()
             if not isinstance(value, UploadFile)
         }
-        if uploaded_file is not None:
-            if not uploaded_file.filename.lower().endswith(".txt"):
-                return None, None, "Uploaded files must use the .txt extension."
-            try:
-                text = (await uploaded_file.read()).decode("utf-8")
-            except UnicodeDecodeError:
-                return None, None, "Uploaded text files must use UTF-8 encoding."
-            return payload, text, None
+        if not uploads:
+            return payload, None, None
+        if len(uploads) > MAX_FILES:
+            return None, None, f"Please upload at most {MAX_FILES} files."
 
-        return payload, None, None
+        texts = []
+        for upload in uploads:
+            data = await upload.read()
+            try:
+                # OCR and file parsing are slow, so keep them off the event loop.
+                text = await run_in_threadpool(extract_text, upload.filename, data)
+            except ExtractError as error:
+                return None, None, str(error)
+            # Label each file so the AI knows where one lesson file ends.
+            texts.append(text if len(uploads) == 1 else f"From {upload.filename}:\n{text}")
+        return payload, "\n\n".join(texts), None
 
 
 @router.post("/generate-game/")
@@ -64,7 +72,7 @@ async def generate_game(request: Request):
     )
     lesson_text = uploaded_text if uploaded_text is not None else payload.get("text")
     if not isinstance(lesson_text, str) or not lesson_text.strip():
-        return error_response("Provide lesson text or a .txt file.", 400)
+        return error_response("Provide lesson text or a lesson file.", 400)
 
     grade = payload.get("grade", "3")
     difficulty = payload.get("difficulty", "Easy")

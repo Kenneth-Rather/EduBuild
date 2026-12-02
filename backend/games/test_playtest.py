@@ -1,0 +1,108 @@
+"""Tests for the saved headless-browser playtest reports."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from games import playtest
+
+
+QUESTIONS = [
+    {
+        "question": "What does water become when it freezes?",
+        "choices": ["Ice", "Steam", "Sand"],
+        "answer": "Ice",
+        "source": "Water freezes into ice.",
+    },
+    {
+        "question": "What does water become when it boils?",
+        "choices": ["Ice", "Steam", "Mud"],
+        "answer": "Steam",
+        "source": "Water boils into steam.",
+    },
+]
+
+
+def chromium_installed():
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            return Path(playwright.chromium.executable_path).is_file()
+    except Exception:
+        return False
+
+
+class PlaytestReportTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.artifact_patcher = patch.object(
+            playtest, "ARTIFACTS_DIR", Path(self.temporary_directory.name)
+        )
+        self.artifact_patcher.start()
+
+    def tearDown(self):
+        self.artifact_patcher.stop()
+        self.temporary_directory.cleanup()
+
+    def test_unknown_template_saves_a_clear_failure_report(self):
+        report = playtest.run_playtest(
+            playtest_id="f31fc42c7e4941938e5ce71f433cc8f4",
+            template_id="tower-defense",
+            title="Defense lesson",
+            questions=QUESTIONS,
+        )
+
+        self.assertEqual(report["status"], "FAIL")
+        self.assertFalse(report["frontend_ui_tested"])
+        self.assertEqual(report["failure_summary"][0]["check"], "template_supported")
+        self.assertIn("adapter", report["failure_summary"][0]["how_to_fix"])
+        self.assertEqual(
+            playtest.read_report(report["playtest_id"]),
+            report,
+        )
+
+    def test_invalid_answer_key_is_reported_as_failure(self):
+        invalid_questions = [{**QUESTIONS[0], "answer": "Water"}]
+
+        report = playtest.run_playtest(
+            playtest_id="5a7c39fc8d164e89b12db7c2554987cc",
+            template_id="trivia",
+            title="Invalid answer",
+            questions=invalid_questions,
+        )
+
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(
+            report["failure_summary"][0]["check"], "question_set_valid"
+        )
+
+    def test_invalid_report_id_is_not_read_as_a_path(self):
+        self.assertIsNone(playtest.read_report("..\\..\\db.sqlite3"))
+
+    @unittest.skipUnless(
+        chromium_installed(),
+        "Install headless Chromium with `python -m playwright install chromium`.",
+    )
+    def test_trivia_template_is_played_to_completion_and_saved(self):
+        report = playtest.run_playtest(
+            playtest_id="1309aca0e71e42648d336a1be73b55c5",
+            template_id="trivia",
+            title="Water cycle",
+            questions=QUESTIONS,
+        )
+
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(all(check["passed"] for check in report["checks"]))
+        self.assertEqual(
+            playtest.read_report(report["playtest_id"]),
+            report,
+        )
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "video"))
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "start"))
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "end"))
+
+
+if __name__ == "__main__":
+    unittest.main()

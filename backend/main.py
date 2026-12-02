@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from accounts.routes import router as accounts_router
 from database import initialize_database
 from games.routes import router as games_router
 
@@ -26,6 +27,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(accounts_router, prefix="/api")
 app.include_router(games_router, prefix="/api")
 
 

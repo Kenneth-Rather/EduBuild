@@ -1,23 +1,32 @@
-// uses react-router (open source)
-
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { register } from '../api/auth'
-import { useAuth } from '../auth/useAuth'
 import AuthForm from '../components/AuthForm'
+import ResendVerification from '../components/ResendVerification'
 
 function Register() {
-  const { logIn } = useAuth()
-  const navigate = useNavigate()
+  const [registeredEmail, setRegisteredEmail] = useState('')
 
   async function handleSubmit(form: FormData) {
-    await register(
-      String(form.get('name')),
-      String(form.get('email')),
-      String(form.get('password')),
+    const email = String(form.get('email')).trim()
+    await register(String(form.get('name')), email, String(form.get('password')))
+    setRegisteredEmail(email)
+  }
+
+  if (registeredEmail) {
+    return (
+      <div className="auth-form">
+        <h1>Check your email</h1>
+        <p>
+          We sent a verification link to <strong>{registeredEmail}</strong>.
+          Click it to activate your account, then log in.
+        </p>
+        <ResendVerification email={registeredEmail} />
+        <p>
+          <Link to="/login">Go to log in</Link>
+        </p>
+      </div>
     )
-    // New accounts are logged in straight away.
-    logIn()
-    navigate('/dashboard')
   }
 
   return (
@@ -37,7 +46,6 @@ function Register() {
       </label>
       <label>
         Email
-        {/* Any address is allowed, not only .edu. */}
         <input name="email" type="email" autoComplete="email" required />
       </label>
       <label>
@@ -46,6 +54,7 @@ function Register() {
           name="password"
           type="password"
           autoComplete="new-password"
+          minLength={8}
           required
         />
       </label>

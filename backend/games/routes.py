@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 from uuid import uuid4
 
+from accounts.services import current_teacher
 from database import record_game
 from games import jobs
 from games.extract import MAX_FILES, ExtractError, extract_text
@@ -230,6 +231,10 @@ def run_generation_job(job_id, text, uploads, settings):
 
 @router.post("/generate-game/")
 async def generate_game(request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return error_response("Please log in to create a game.", 401)
+
     try:
         payload, text, uploads = await read_request_data(request)
         # OCR and file parsing are slow, so keep them off the event loop.
@@ -244,7 +249,7 @@ async def generate_game(request: Request):
     if error:
         return error_response(error, 502, jobs.suggestion_for(error))
 
-    record_game(settings["username"], settings["game_name"])
+    record_game(teacher["email"], settings["game_name"])
     playtest_id = uuid4().hex
     report = run_playtest(
         playtest_id=playtest_id,

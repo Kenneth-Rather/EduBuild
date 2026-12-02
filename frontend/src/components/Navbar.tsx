@@ -23,8 +23,8 @@ function Navbar() {
       <Link to="/dashboard">My Games</Link>
       <Link to="/create">Create Game</Link>
       <Button
-        onClick={() => {
-          logOut()
+        onClick={async () => {
+          await logOut().catch(() => undefined)
           navigate('/')
         }}
       >

@@ -1,40 +1,41 @@
-// React context
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { fetchCurrentTeacher, logout, type Teacher } from '../api/auth'
 import { AuthContext } from './authContext'
 
-const KEY = 'edubuild-logged-in'
-
-function readFlag() {
-  try {
-    return localStorage.getItem(KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-function writeFlag(value: boolean) {
-  try {
-    if (value) localStorage.setItem(KEY, 'true')
-    else localStorage.removeItem(KEY)
-  } catch {
-    // Storage unavailable: login just won't survive a refresh.
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isLoggedIn, setIsLoggedIn] = useState(readFlag)
+  const [teacher, setTeacher] = useState<Teacher | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
-  const logIn = () => {
-    writeFlag(true)
-    setIsLoggedIn(true)
+  useEffect(() => {
+    let active = true
+    fetchCurrentTeacher()
+      .catch(() => null)
+      .then((current) => {
+        if (!active) return
+        setTeacher(current)
+        setIsLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const logIn = (loggedIn: Teacher) => {
+    setTeacher(loggedIn)
   }
-  const logOut = () => {
-    writeFlag(false)
-    setIsLoggedIn(false)
+
+  const logOut = async () => {
+    try {
+      await logout()
+    } finally {
+      setTeacher(null)
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, logIn, logOut }}>
+    <AuthContext.Provider
+      value={{ teacher, isLoggedIn: teacher !== null, isLoading, logIn, logOut }}
+    >
       {children}
     </AuthContext.Provider>
   )

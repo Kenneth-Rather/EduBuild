@@ -105,7 +105,10 @@ def read_settings(request: Request, payload):
         "genre": genre,
         "grade": payload.get("grade", "3"),
         "difficulty": payload.get("difficulty", "Easy"),
-        "template_id": payload.get("template_id", "trivia"),
+        "template_id": payload.get(
+            "template_id",
+            "monster-battle" if genre == MONSTER_BATTLE else "trivia",
+        ),
         "num_questions": num_questions,
         "username": form_data.get("username", "demo_user").strip()[:150] or "demo_user",
         "game_name": form_data.get("name", "").strip()[:255] or "Generated Trivia Game",

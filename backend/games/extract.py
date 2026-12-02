@@ -102,7 +102,14 @@ def _ocr_pdf_page(data: bytes, page_index: int) -> str:
     """Render one PDF page to an image and read its text with OCR."""
     global _ocr_engine
     import pypdfium2 as pdfium
-    from rapidocr_onnxruntime import RapidOCR
+
+    try:
+        from rapidocr_onnxruntime import RapidOCR
+    except ImportError as error:
+        raise ExtractError(
+            "Scanned-PDF OCR isn't installed for this Python environment.",
+            "Use Python 3.12 and install the backend requirements, or upload a PDF with selectable text.",
+        ) from error
 
     if _ocr_engine is None:  # loading the OCR models once is enough
         _ocr_engine = RapidOCR()

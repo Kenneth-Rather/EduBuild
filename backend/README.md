@@ -7,7 +7,9 @@ React -> FastAPI -> question-generation pipeline -> SQLite
 ```
 ## new notes for running from mac terminal: 
 
-You need Python 3.12 (3.13 doesn't work yet; one OCR package doesn't support it).
+Use Python 3.12 for all features, including OCR for scanned PDFs. Python 3.13
+and newer can install and run the backend, but scanned-PDF OCR is unavailable
+because its ONNX Runtime dependency does not provide compatible wheels.
 
 
 ```bash
@@ -46,7 +48,18 @@ Copy-Item .env.example backend\.env
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+```
+
+If you already have a Python 3.13+ environment, the regular requirements install
+works there but skips scanned-PDF OCR. To keep your existing environment and
+enable OCR, from `backend` create and activate a separate Python 3.12
+environment:
+
+```powershell
+py -3.12 -m venv .venv312
+.\.venv312\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
 Every time, from `backend`, activate first, then use the "Run it" commands below:
@@ -103,12 +116,15 @@ not require editing or starting the frontend. The backend renders a small
 browser test harness for the registered game template, opens its start screen,
 and plays through the saved questions using their answer keys.
 
-The current supported template is `trivia`. The checker verifies that:
+The supported templates are `trivia` and `monster-battle` (selected
+automatically for the corresponding game genre). The checker verifies that:
 
 - The start screen loads without uncaught browser console or page errors.
-- Every displayed question and its choices match the saved question set.
-- The correct answer is available and advances the game.
-- Every saved question is played and appears on the completion screen.
+- Trivia: every displayed question and its choices match the saved question
+  set, the answer advances the game, and every saved question appears on the
+  completion screen.
+- Monster Battle: generated multiple-choice and typed questions are valid,
+  every saved question is exercised, and the five-wave battle reaches victory.
 - A demo video and start/end screenshots are saved when Chromium is available.
 
 The result is `PASS` only if all checks pass. Otherwise it is `FAIL`, and the
@@ -134,15 +150,16 @@ Generation-job reports are also available at
 `GET /api/generation-jobs/{job_id}/playtest`. Artifact URLs in the report are
 served by the API.
 
-Reports and demo files are saved under `backend/artifacts/playtests/`.
+The backend renders a browser-playable contract harness; `frontend_ui_tested`
+remains `false`, so this does not assert that the React/Phaser interface itself
+was rendered. Reports and demo files are saved under `backend/artifacts/playtests/`.
 `EDUBUILD_ARTIFACTS_DIR` can point to another directory. To run the checker
 against another kind of game, implement its browser interactions and terminal
 conditions as a game-template adapter in `games/playtest.py` and register its
 template ID. Tower defense is not implemented in the current frontend or
 backend; until its UI and adapter exist, a `tower-defense` request will return
 a `FAIL` with instructions to add that adapter. The report marks its scope as
-`backend_playability_harness` and `frontend_ui_tested` as `false`, since this
-backend-only version tests the playable contract rather than the React UI.
+`backend_playability_harness`.
 
 ## Test
 

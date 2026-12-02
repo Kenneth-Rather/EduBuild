@@ -109,6 +109,19 @@ class ExtractTextTests(unittest.TestCase):
         self.assertIn("watercycle", text)
         self.assertIn("earth", text)
 
+    def test_scanned_pdf_without_ocr_dependency_has_actionable_error(self):
+        data = make_scanned_pdf(["The water cycle moves water around Earth."])
+        original_import = __import__
+
+        def import_without_rapidocr(name, *args, **kwargs):
+            if name == "rapidocr_onnxruntime":
+                raise ModuleNotFoundError("No module named 'rapidocr_onnxruntime'")
+            return original_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", side_effect=import_without_rapidocr):
+            with self.assertRaisesRegex(ExtractError, "OCR isn't installed"):
+                extract_text("scan.pdf", data)
+
     def test_docx(self):
         text = extract_text("a.docx", make_docx(["Frogs are amphibians.", "They lay eggs."]))
         self.assertIn("Frogs are amphibians.", text)

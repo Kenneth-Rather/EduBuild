@@ -1,0 +1,274 @@
+/* From scratch: Monster Battle layout, HUD, question panel and end screens. */
+
+.battle {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.battle-card {
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.battle-title {
+  margin: 16px 0 0;
+  line-height: 1.1;
+  color: var(--blue);
+}
+
+.battle-subtitle {
+  margin: 0;
+  font-size: 18px;
+}
+
+.battle-how {
+  max-width: 560px;
+  margin: 0;
+  padding-left: 20px;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.battle-start {
+  font-size: 20px;
+  padding: 10px 36px;
+}
+
+.battle-credit {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* ---- HUD across the top ---- */
+
+.battle-hud {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.battle-hp {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.battle-hp-bar {
+  flex: 1;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+.battle-hp-fill {
+  height: 100%;
+  background: #5cd65c;
+  transition: width 0.3s ease;
+}
+.battle-hp-fill.is-low {
+  background: #ff6b6b;
+}
+
+.battle-hp-number {
+  min-width: 52px;
+}
+
+/* ---- Arena with the question on top ---- */
+
+.battle-stage {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #6aa84f;
+}
+
+.battle-arena canvas {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  cursor: pointer;
+}
+
+.battle-banner {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--blue-dark);
+  font-size: clamp(18px, 3.5vw, 30px);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: battle-pop 0.3s ease-out;
+}
+
+@keyframes battle-pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+.battle-question {
+  position: absolute;
+  inset: auto 0 0 0;
+  max-height: 70%;
+  overflow-y: auto;
+  padding: 14px 18px 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 4px solid var(--blue);
+  text-align: center;
+  animation: battle-slide 0.2s ease-out;
+}
+
+@keyframes battle-slide {
+  from {
+    translate: 0 30%;
+    opacity: 0;
+  }
+}
+
+.battle-question-monster {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #b42318;
+}
+
+.battle-question-text {
+  margin: 4px 0 12px;
+  font-size: clamp(18px, 2.6vw, 26px);
+  color: var(--blue-dark);
+}
+
+.battle-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.battle-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: clamp(16px, 2.2vw, 22px);
+  text-align: left;
+}
+
+.battle-choice-key {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.3);
+  font-size: 15px;
+}
+
+.battle-typed {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.battle-typed input {
+  flex: 1;
+  max-width: 420px;
+  padding: 10px 12px;
+  font-size: clamp(16px, 2.2vw, 22px);
+  border: 2px solid var(--blue);
+  border-radius: 8px;
+}
+
+.battle-typed button {
+  font-size: 18px;
+}
+
+.battle-feedback-title {
+  margin: 0 0 6px;
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 700;
+}
+.battle-feedback.is-correct .battle-feedback-title {
+  color: #2e7d32;
+}
+.battle-feedback.is-wrong .battle-feedback-title {
+  color: #b42318;
+}
+
+.battle-feedback-source {
+  margin: 0 0 10px;
+  font-style: italic;
+}
+
+.battle-art-note {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+  text-align: center;
+}
+
+/* ---- End screen review ---- */
+
+.battle-stats {
+  margin: 0;
+  font-weight: 700;
+}
+
+.battle-review {
+  width: 100%;
+  max-width: 640px;
+  text-align: left;
+}
+
+.battle-review h2 {
+  font-size: 20px;
+  text-align: center;
+}
+
+.battle-review li {
+  margin-bottom: 12px;
+}
+
+.battle-review p {
+  margin: 2px 0;
+}
+
+.battle-review-question {
+  font-weight: 700;
+}
+
+.battle-review-source {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-banner,
+  .battle-question {
+    animation: none;
+  }
+  .battle-hp-fill {
+    transition: none;
+  }
+}

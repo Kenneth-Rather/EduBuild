@@ -15,7 +15,13 @@ Building and play-testing the game with AI (P3 Fig 5.3) come in CS 426.
 import json
 
 from pipeline import llm
-from pipeline.prompts import VERIFIER_PROMPT, WRITER_PROMPT
+from pipeline.prompts import (
+    BATTLE_WRITER_PROMPT,
+    NO_TYPING_RULE,
+    TYPING_ALLOWED_RULE,
+    VERIFIER_PROMPT,
+    WRITER_PROMPT,
+)
 from pipeline.stages import (
     CHECKING,
     DONE,
@@ -27,7 +33,21 @@ from pipeline.stages import (
 )
 
 
-def run_pipeline(lesson_text, grade="3", difficulty="Easy", num_questions=2, on_step=None):
+# Game genres the pipeline can write questions for.
+TRIVIA = "Trivia"
+MONSTER_BATTLE = "Monster Battle"
+GENRES = (TRIVIA, MONSTER_BATTLE)
+
+# Question types. Trivia only uses multiple choice; Monster Battle mixes them.
+CLICK_TYPES = ("multiple_choice", "true_false")
+TYPED_TYPES = ("type_answer", "fill_in_blank")
+# Grades that only get clickable answers (they can't type well yet).
+NO_TYPING_GRADES = ("K", "1")
+
+
+def run_pipeline(
+    lesson_text, grade="3", difficulty="Easy", num_questions=2, on_step=None, genre=TRIVIA
+):
     """Turn lesson text into checked trivia questions. Returns a 'run' with the result and history.
 
     on_step (optional) is called with each new step as it starts, so the
@@ -52,13 +72,17 @@ def run_pipeline(lesson_text, grade="3", difficulty="Easy", num_questions=2, on_
 
     # Step 2: the writer AI turns the lesson into questions.
     move_to(run, WRITING_QUESTIONS)
-    prompt = WRITER_PROMPT.format(
-        lesson=lesson_text, grade=grade, difficulty=difficulty, num_questions=num_questions
-    )
+    prompt = writer_prompt(genre, lesson_text, grade, difficulty, num_questions)
     try:
         questions = json.loads(llm.ask("writer", prompt))["questions"]
     except (ValueError, KeyError, TypeError):
         return fail(run, "The writer AI's answer was not in the right format.")
+    if not isinstance(questions, list):
+        return fail(run, "The writer AI's answer was not in the right format.")
+    questions = [tidy_question(q) for q in questions]
+    if genre == MONSTER_BATTLE and str(grade) in NO_TYPING_GRADES:
+        # Young students can't type: drop any typed question the AI slipped in.
+        questions = [q for q in questions if q.get("type") not in TYPED_TYPES]
     if not questions or not all(is_good_question(q) for q in questions):
         return fail(run, "The writer AI's questions were missing parts.")
 
@@ -80,10 +104,51 @@ def run_pipeline(lesson_text, grade="3", difficulty="Easy", num_questions=2, on_
     return run
 
 
+def writer_prompt(genre, lesson_text, grade, difficulty, num_questions):
+    """The writer AI's instructions for this genre, with the blanks filled in."""
+    if genre == MONSTER_BATTLE:
+        typing_rule = NO_TYPING_RULE if str(grade) in NO_TYPING_GRADES else TYPING_ALLOWED_RULE
+        return BATTLE_WRITER_PROMPT.format(
+            lesson=lesson_text,
+            grade=grade,
+            difficulty=difficulty,
+            num_questions=num_questions,
+            typing_rule=typing_rule,
+        )
+    return WRITER_PROMPT.format(
+        lesson=lesson_text, grade=grade, difficulty=difficulty, num_questions=num_questions
+    )
+
+
+def tidy_question(q):
+    """Fill in defaults: no "type" means multiple choice (that's what Trivia writes).
+    Typed questions always get an accepted_answers list and no choices."""
+    if not isinstance(q, dict):
+        return q
+    q = {**q, "type": q.get("type") or "multiple_choice"}
+    if q["type"] in TYPED_TYPES:
+        q.pop("choices", None)
+        extra = q.get("accepted_answers")
+        q["accepted_answers"] = [a for a in extra if isinstance(a, str) and a.strip()] if isinstance(extra, list) else []
+    return q
+
+
 def is_good_question(q):
-    """A question needs all four parts, and its answer must be one of its choices."""
-    parts = ("question", "choices", "answer", "source")
-    return isinstance(q, dict) and all(q.get(p) for p in parts) and q["answer"] in q["choices"]
+    """A question needs its parts for its type.
+
+    Clickable types need choices, and the answer must be one of them (true/false
+    choices are exactly True and False). Typed types need a short answer.
+    """
+    if not isinstance(q, dict) or not all(q.get(p) for p in ("question", "answer", "source")):
+        return False
+    if q.get("type", "multiple_choice") in CLICK_TYPES:
+        choices = q.get("choices")
+        if not isinstance(choices, list) or len(choices) < 2 or q["answer"] not in choices:
+            return False
+        return q.get("type") != "true_false" or sorted(choices) == ["False", "True"]
+    if q.get("type") in TYPED_TYPES:
+        return isinstance(q["answer"], str) and len(q["answer"].split()) <= 3
+    return False  # an unknown type
 
 
 def _move_to(run, next_step):

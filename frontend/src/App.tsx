@@ -19,6 +19,8 @@ import './App.css'
 
 // Loaded only when opened, so Uppy isn't downloaded on every other page.
 const CreateGame = lazy(() => import('./pages/CreateGame'))
+// Development only: play Monster Battle with sample questions at /dev/battle.
+const DevBattle = import.meta.env.DEV ? lazy(() => import('./pages/DevBattle')) : null
 
 function App() {
   return (
@@ -49,6 +51,16 @@ function App() {
                 <Route path="games/:id" element={<GamePage />} />
               </Route>
 
+              {DevBattle && (
+                <Route
+                  path="dev/battle"
+                  element={
+                    <Suspense fallback={<p>Loading...</p>}>
+                      <DevBattle />
+                    </Suspense>
+                  }
+                />
+              )}
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

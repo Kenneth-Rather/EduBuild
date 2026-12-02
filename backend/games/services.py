@@ -1,9 +1,9 @@
-"""Business logic for turning uploaded lesson text into trivia questions.
+"""Business logic for turning uploaded lesson text into game questions.
 
 This connects the API layer to the AI pipeline (the orchestrator in backend/pipeline).
 """
 
-from pipeline.orchestrator import run_pipeline
+from pipeline.orchestrator import GENRES, MONSTER_BATTLE, TRIVIA, run_pipeline  # noqa: F401
 
 # How many questions the writer AI is asked for, unless the teacher picks a
 # number on Create Game. The verifier may drop some that the lesson doesn't
@@ -11,10 +11,17 @@ from pipeline.orchestrator import run_pipeline
 NUM_QUESTIONS = 5
 MIN_QUESTIONS = 1
 MAX_QUESTIONS = 20
+# Monster Battle has 5 waves of monsters, so it always asks for this many.
+BATTLE_NUM_QUESTIONS = 20
 
 
 def generate_trivia_questions(
-    text, grade="3", difficulty="Easy", num_questions=NUM_QUESTIONS, on_step=None
+    text,
+    grade="3",
+    difficulty="Easy",
+    num_questions=NUM_QUESTIONS,
+    on_step=None,
+    genre=TRIVIA,
 ):
     """Run the AI pipeline on the lesson text.
 
@@ -28,6 +35,7 @@ def generate_trivia_questions(
         difficulty=difficulty,
         num_questions=num_questions,
         on_step=on_step,
+        genre=genre,
     )
     return run["questions"], run["error"]
 

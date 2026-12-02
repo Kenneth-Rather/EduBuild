@@ -2,10 +2,10 @@
 
 // Calls to the backend's game endpoints.
 
-import type { TriviaGameData, TriviaQuestion } from "../types/trivia";
+import type { GameQuestion, GeneratedGame } from "../types/questions";
 import { API_URL } from "./client";
 
-export const GENRES = ["Trivia"] as const;
+export const GENRES = ["Trivia", "Monster Battle"] as const;
 export const GRADES = ["K", "1", "2", "3", "4", "5", "6"] as const;
 export const DIFFICULTIES = ["Easy", "Medium", "Hard"] as const;
 // Trivia only: how many questions the teacher can ask for. Must stay within
@@ -54,7 +54,7 @@ export type GenerationJob = {
   status: "running" | "done" | "error";
   stage: string; // id of the current stage (or the one that failed)
   stages: GenerationStage[];
-  data?: TriviaGameData; // set when status is 'done'
+  data?: GeneratedGame; // set when status is 'done'
   message?: string; // set when status is 'error'
   suggestion?: string;
 };
@@ -74,9 +74,13 @@ export async function startGenerationJob(
   const form = new FormData();
   // The backend reads every file and combines their text into one lesson.
   for (const file of game.files) form.append("files", file);
+  form.append("genre", game.genre);
   form.append("grade", game.grade);
   form.append("difficulty", game.difficulty);
-  form.append("num_questions", String(game.numQuestions));
+  // Trivia only: Monster Battle always gets enough questions for its 5 waves.
+  if (game.genre === "Trivia") {
+    form.append("num_questions", String(game.numQuestions));
+  }
   form.append("name", game.name);
 
   const body = await requestJson(`${API_URL}/api/generation-jobs/`, {
@@ -116,7 +120,7 @@ export async function getGenerationJob(jobId: string): Promise<GenerationJob> {
         TRY_AGAIN,
       );
     }
-    job.data = { questions: body.questions as TriviaQuestion[] };
+    job.data = { questions: body.questions as GameQuestion[] };
   }
   return job;
 }
@@ -129,7 +133,8 @@ async function requestJson(
 ): Promise<Record<string, unknown>> {
   let response: Response;
   try {
-    response = await fetch(url, init);
+    // credentials: send the login cookie; the backend only lets teachers generate.
+    response = await fetch(url, { ...init, credentials: "include" });
   } catch {
     throw new NetworkError();
   }

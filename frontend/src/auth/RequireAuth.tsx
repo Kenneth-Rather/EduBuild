@@ -5,7 +5,8 @@ import { useAuth } from './useAuth'
 
 // Wraps teacher-only routes: sends logged-out visitors to Login.
 function RequireAuth() {
-  const { isLoggedIn } = useAuth()
+  const { isLoggedIn, isLoading } = useAuth()
+  if (isLoading) return <p>Loading...</p>
   return isLoggedIn ? <Outlet /> : <Navigate to="/login" replace />
 }
 

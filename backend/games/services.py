@@ -1,6 +1,6 @@
 """Business logic for turning uploaded lesson text into trivia questions.
 
-This connects Django to the AI pipeline (the orchestrator in backend/pipeline).
+This connects the API layer to the AI pipeline (the orchestrator in backend/pipeline).
 """
 
 from pipeline.orchestrator import run_pipeline
@@ -22,4 +22,4 @@ def generate_trivia_questions(text, grade="3", difficulty="Easy"):
     )
     return run["questions"], run["error"]
 
-"""Django Template for generating trivia questions."""
+"""Service for generating trivia questions."""

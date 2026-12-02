@@ -1,0 +1,48 @@
+"""FastAPI application for the EduBuild backend."""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from database import initialize_database
+from games.routes import router as games_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(title="EduBuild API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(games_router, prefix="/api")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http_exception(request: Request, exception: StarletteHTTPException):
+    if exception.status_code == 405:
+        return JSONResponse(
+            status_code=405,
+            content={
+                "status": "error",
+                "message": "Only POST requests are supported.",
+            },
+            headers=exception.headers,
+        )
+    return await http_exception_handler(request, exception)
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}

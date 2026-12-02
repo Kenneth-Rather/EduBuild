@@ -1,33 +1,96 @@
 // React context
 
-import { useRef, useState, type ReactNode } from 'react'
-import { GameApiError, generateQuestions, type NewGame } from '../api/games'
-import { CurrentGameContext, type CurrentGame } from './currentGameContext'
+import { useRef, useState, type ReactNode } from "react";
+import {
+  GameApiError,
+  getGenerationJob,
+  NetworkError,
+  startGenerationJob,
+  type GenerationJob,
+  type NewGame,
+} from "../api/games";
+import { CurrentGameContext, type CurrentGame } from "./currentGameContext";
+
+// How often to ask the backend which stage the game is on.
+const POLL_EVERY_MS = 1000;
+// Give up after this many checks in a row can't reach the server.
+const MAX_MISSED_CHECKS = 5;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function CurrentGameProvider({ children }: { children: ReactNode }) {
-  const [game, setGame] = useState<CurrentGame | null>(null)
-  // Numbers each request so an older, slower reply can't overwrite a newer one.
-  const latestRequest = useRef(0)
+  const [game, setGame] = useState<CurrentGame | null>(null);
+  // Numbers each request so an older, slower one can't overwrite a newer one.
+  const latestRequest = useRef(0);
 
   async function run(request: NewGame) {
-    const requestNumber = ++latestRequest.current
-    setGame({ request, status: 'generating' })
+    const requestNumber = ++latestRequest.current;
+    const isLatest = () => requestNumber === latestRequest.current;
+    let stages: CurrentGame["stages"] = [];
+    let stage = "";
+    setGame({ request, status: "generating", stages, stage });
+
     try {
-      const data = await generateQuestions(request)
-      if (requestNumber === latestRequest.current) {
-        setGame({ request, status: 'done', data })
+      const started = await startGenerationJob(request);
+      if (!isLatest()) return;
+      stages = started.stages;
+      stage = stages[0]?.id ?? "";
+      setGame({ request, status: "generating", stages, stage });
+
+      // Check every second until the game is done or has failed.
+      let missedChecks = 0;
+      for (;;) {
+        await wait(POLL_EVERY_MS);
+        if (!isLatest()) return;
+        let job: GenerationJob;
+        try {
+          job = await getGenerationJob(started.jobId);
+          missedChecks = 0;
+        } catch (err) {
+          // A brief network blip shouldn't fail the whole game.
+          if (
+            err instanceof NetworkError &&
+            ++missedChecks < MAX_MISSED_CHECKS
+          ) {
+            continue;
+          }
+          throw err;
+        }
+        if (!isLatest()) return;
+        stages = job.stages.length > 0 ? job.stages : stages;
+        stage = job.stage || stage;
+
+        if (job.status === "done") {
+          setGame({ request, status: "done", stages, stage, data: job.data });
+          return;
+        }
+        if (job.status === "error") {
+          setGame({
+            request,
+            status: "error",
+            stages,
+            stage,
+            error: job.message ?? "Something went wrong.",
+            suggestion: job.suggestion,
+          });
+          return;
+        }
+        setGame({ request, status: "generating", stages, stage });
       }
     } catch (err) {
-      if (requestNumber === latestRequest.current) {
-        setGame({
-          request,
-          status: 'error',
-          error:
-            err instanceof GameApiError
-              ? err.message
-              : 'Something went wrong. Please try again.',
-        })
-      }
+      if (!isLatest()) return;
+      setGame({
+        request,
+        status: "error",
+        stages,
+        stage,
+        error:
+          err instanceof GameApiError ? err.message : "Something went wrong.",
+        suggestion:
+          err instanceof GameApiError
+            ? err.suggestion
+            : "Wait a moment and click Try again.",
+      });
     }
   }
 
@@ -35,13 +98,13 @@ export function CurrentGameProvider({ children }: { children: ReactNode }) {
     game,
     startGeneration: (request: NewGame) => void run(request),
     retry: () => {
-      if (game) void run(game.request)
+      if (game) void run(game.request);
     },
-  }
+  };
 
   return (
     <CurrentGameContext.Provider value={store}>
       {children}
     </CurrentGameContext.Provider>
-  )
+  );
 }

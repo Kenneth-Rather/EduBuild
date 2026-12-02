@@ -19,7 +19,12 @@ MAX_OCR_PAGES = 30
 
 
 class ExtractError(Exception):
-    """A problem with an uploaded file, with a message that's safe to show the teacher."""
+    """A problem with an uploaded file, with a message that's safe to show the
+    teacher and a suggestion for what to do next."""
+
+    def __init__(self, message: str, suggestion: str):
+        super().__init__(message)
+        self.suggestion = suggestion
 
 
 def extract_text(filename: str, data: bytes) -> str:
@@ -28,10 +33,15 @@ def extract_text(filename: str, data: bytes) -> str:
     if extension not in ALLOWED_EXTENSIONS:
         raise ExtractError(
             f"{filename} isn't a supported file type. "
-            "Please upload a PDF, Word (.docx), PowerPoint (.pptx) or .txt file."
+            "Please upload a PDF, Word (.docx), PowerPoint (.pptx) or .txt file.",
+            "Open the file and use Save As (or Download as) to save it as a PDF, "
+            ".docx or .pptx, then upload that copy.",
         )
     if len(data) > MAX_FILE_SIZE_MB * 1024 * 1024:
-        raise ExtractError(f"{filename} is larger than {MAX_FILE_SIZE_MB} MB.")
+        raise ExtractError(
+            f"{filename} is larger than {MAX_FILE_SIZE_MB} MB.",
+            "Upload only the pages for this lesson, or split the file into smaller parts.",
+        )
 
     try:
         if extension == ".txt":
@@ -46,10 +56,18 @@ def extract_text(filename: str, data: bytes) -> str:
         raise
     except Exception as error:  # a corrupt or password-protected file
         print(f"Could not read {filename}: {error!r}")  # real reason, for the terminal
-        raise ExtractError(f"We couldn't open {filename}. Is it damaged or password-protected?")
+        raise ExtractError(
+            f"We couldn't open {filename}. Is it damaged or password-protected?",
+            "Check that the file opens on your computer. If it has a password, "
+            "save a copy without one and upload that.",
+        )
 
     if not text.strip():
-        raise ExtractError(f"We couldn't find any text in {filename}.")
+        raise ExtractError(
+            f"We couldn't find any text in {filename}.",
+            "If it's mostly pictures, add the lesson text to the slides or speaker "
+            "notes, or upload a file that has the lesson written out.",
+        )
     return text.strip()
 
 
@@ -57,7 +75,11 @@ def _text_from_txt(filename: str, data: bytes) -> str:
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
-        raise ExtractError(f"{filename} must be saved as UTF-8 text.")
+        raise ExtractError(
+            f"{filename} must be saved as UTF-8 text.",
+            "Open it in a text editor and save it with UTF-8 encoding, or upload "
+            "the lesson as a Word or PDF file instead.",
+        )
 
 
 def _text_from_pdf(data: bytes) -> str:

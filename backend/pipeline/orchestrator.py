@@ -27,14 +27,23 @@ from pipeline.stages import (
 )
 
 
-def run_pipeline(lesson_text, grade="3", difficulty="Easy", num_questions=2):
-    """Turn lesson text into checked trivia questions. Returns a 'run' with the result and history."""
+def run_pipeline(lesson_text, grade="3", difficulty="Easy", num_questions=2, on_step=None):
+    """Turn lesson text into checked trivia questions. Returns a 'run' with the result and history.
+
+    on_step (optional) is called with each new step as it starts, so the
+    website can show the teacher which step generation is on.
+    """
     run = {
         "step": QUEUED,       # the step we are on right now
         "history": [QUEUED],  # every step this run went through, in order
         "questions": [],
         "error": None,
     }
+
+    def move_to(run, next_step):
+        _move_to(run, next_step)
+        if on_step is not None:
+            on_step(next_step)
 
     # Step 1: read the lesson.
     move_to(run, READING)
@@ -77,7 +86,7 @@ def is_good_question(q):
     return isinstance(q, dict) and all(q.get(p) for p in parts) and q["answer"] in q["choices"]
 
 
-def move_to(run, next_step):
+def _move_to(run, next_step):
     """Move the run to its next step, but only if stages.py says that move is allowed."""
     if not can_move(run["step"], next_step):
         raise ValueError(f"Not allowed to go from {run['step']} to {next_step}")
@@ -88,5 +97,5 @@ def move_to(run, next_step):
 def fail(run, message):
     """Stop the run, mark it FAILED, and save the reason."""
     run["error"] = message
-    move_to(run, FAILED)
+    _move_to(run, FAILED)
     return run

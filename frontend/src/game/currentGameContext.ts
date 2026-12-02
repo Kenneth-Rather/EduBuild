@@ -1,7 +1,7 @@
 // React context
 
 import { createContext } from 'react'
-import type { NewGame } from '../api/games'
+import type { GenerationStage, NewGame } from '../api/games'
 import type { TriviaGameData } from '../types/trivia'
 
 // The game being generated or played in this browser tab. Lives only in
@@ -9,8 +9,11 @@ import type { TriviaGameData } from '../types/trivia'
 export type CurrentGame = {
   request: NewGame // what the teacher asked for, kept so Try again can resend it
   status: 'generating' | 'done' | 'error'
+  stages: GenerationStage[] // every step of building the game, in order
+  stage: string // id of the step it's on (or the one that failed)
   data?: TriviaGameData // set when status is 'done'
   error?: string // set when status is 'error'
+  suggestion?: string // what the teacher can try next, when status is 'error'
 }
 
 export type CurrentGameStore = {

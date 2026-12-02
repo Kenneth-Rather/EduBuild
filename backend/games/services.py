@@ -13,7 +13,9 @@ MIN_QUESTIONS = 1
 MAX_QUESTIONS = 20
 
 
-def generate_trivia_questions(text, grade="3", difficulty="Easy", num_questions=NUM_QUESTIONS):
+def generate_trivia_questions(
+    text, grade="3", difficulty="Easy", num_questions=NUM_QUESTIONS, on_step=None
+):
     """Run the AI pipeline on the lesson text.
 
     Returns (questions, error). On success, error is None. If the pipeline
@@ -21,7 +23,11 @@ def generate_trivia_questions(text, grade="3", difficulty="Easy", num_questions=
     is an empty list and error explains what went wrong.
     """
     run = run_pipeline(
-        text, grade=grade, difficulty=difficulty, num_questions=num_questions
+        text,
+        grade=grade,
+        difficulty=difficulty,
+        num_questions=num_questions,
+        on_step=on_step,
     )
     return run["questions"], run["error"]
 

@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { register } from '../api/auth'
 import AuthForm from '../components/AuthForm'
 import ResendVerification from '../components/ResendVerification'
 
 function Register() {
   const [registeredEmail, setRegisteredEmail] = useState('')
+  const location = useLocation()
+  const suggestedEmail =
+    typeof location.state?.email === 'string' ? location.state.email : ''
 
   async function handleSubmit(form: FormData) {
     const email = String(form.get('email')).trim()
@@ -46,7 +49,13 @@ function Register() {
       </label>
       <label>
         Email
-        <input name="email" type="email" autoComplete="email" required />
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          defaultValue={suggestedEmail}
+          required
+        />
       </label>
       <label>
         Password

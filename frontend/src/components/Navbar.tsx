@@ -22,6 +22,7 @@ function Navbar() {
       <Link to="/dashboard">EduBuild</Link>
       <Link to="/dashboard">My Games</Link>
       <Link to="/create">Create Game</Link>
+      <Link to="/settings">Settings</Link>
       <Button
         onClick={async () => {
           await logOut().catch(() => undefined)

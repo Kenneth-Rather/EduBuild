@@ -4,6 +4,8 @@ export class AuthError extends Error {}
 
 export class EmailNotVerifiedError extends AuthError {}
 
+export class AccountNotFoundError extends AuthError {}
+
 export type Teacher = {
   id: number
   name: string
@@ -48,6 +50,7 @@ async function send(
 function throwFor(body: AuthResponse): never {
   const message = body.message ?? FALLBACK_MESSAGE
   if (body.code === 'email_not_verified') throw new EmailNotVerifiedError(message)
+  if (body.code === 'account_not_found') throw new AccountNotFoundError(message)
   throw new AuthError(message)
 }
 
@@ -83,6 +86,26 @@ export async function verifyEmail(token: string): Promise<string> {
 export async function resendVerification(email: string): Promise<string> {
   const body = await post('resend-verification', { email })
   return body.message ?? 'If that account still needs verifying, a new link is on its way.'
+}
+
+export async function forgotPassword(email: string): Promise<string> {
+  const body = await post('forgot-password', { email })
+  return body.message ?? 'Check your email for a link to reset your password.'
+}
+
+export async function resetPassword(token: string, password: string): Promise<string> {
+  const body = await post('reset-password', { token, password })
+  return body.message ?? 'Your password has been reset. You can now log in.'
+}
+
+export async function updateName(name: string): Promise<Teacher> {
+  const body = await post('update-name', { name })
+  if (!body.teacher) throw new AuthError(FALLBACK_MESSAGE)
+  return body.teacher
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  await post('delete-account', { password })
 }
 
 export async function fetchCurrentTeacher(): Promise<Teacher | null> {

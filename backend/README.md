@@ -5,6 +5,63 @@ The backend exposes the existing game-generation API to the React frontend:
 ```text
 React -> FastAPI -> question-generation pipeline -> SQLite
 ```
+## new notes for running from mac terminal: 
+
+You need Python 3.12 (3.13 doesn't work yet; one OCR package doesn't support it).
+
+
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Start the backend (every time, from `backend`):
+
+```bash
+source .venv/bin/activate
+uvicorn main:app
+```
+
+Leave out `--reload` on Mac: it keeps restarting because `.venv` is inside
+`backend`.
+
+second terminal: 
+
+```bash
+cd frontend
+npm install        # first time only
+npm run dev
+```
+
+Then open `http://localhost:5173`.
+
+## new notes for running from Windows PowerShell:
+
+First time only, from the `EduBuild` folder:
+
+```powershell
+Copy-Item .env.example backend\.env
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Every time, from `backend`, activate first, then use the "Run it" commands below:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Second PowerShell window:
+
+```powershell
+cd frontend
+npm install        # first time only
+npm run dev
+```
 
 ## Run it
 

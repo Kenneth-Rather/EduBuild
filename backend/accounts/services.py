@@ -13,6 +13,7 @@ from database import connect
 SESSION_COOKIE = "edubuild_session"
 SESSION_LIFETIME = timedelta(days=7)
 VERIFICATION_TOKEN_LIFETIME = timedelta(hours=24)
+PASSWORD_RESET_TOKEN_LIFETIME = timedelta(hours=1)
 RESEND_COOLDOWN = timedelta(seconds=60)
 
 MAX_NAME_LENGTH = 150
@@ -85,9 +86,6 @@ def verify_password(password, stored_hash):
     return hmac.compare_digest(digest, expected)
 
 
-DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
-
-
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -131,15 +129,8 @@ def register_teacher(name, email, password):
             return cursor.lastrowid
 
 
-def authenticate(email, password):
-    normalized = normalize_email(email)
-    teacher = find_teacher_by_email(normalized) if normalized else None
-    if teacher is None:
-        verify_password(password, DUMMY_PASSWORD_HASH)
-        return None
-    if not verify_password(password, teacher["password_hash"]):
-        return None
-    return teacher
+def valid_password_length(password):
+    return MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH
 
 
 def create_verification_token(teacher_id):
@@ -200,6 +191,88 @@ def verify_email_token(token):
                 (row["teacher_id"],),
             )
     return True
+
+
+def create_password_reset_token(teacher_id):
+    token = secrets.token_urlsafe(32)
+    created_at = now()
+    with closing(connect()) as connection:
+        with connection:
+            connection.execute(
+                "DELETE FROM password_reset_tokens WHERE expires_at <= ?",
+                (timestamp(created_at),),
+            )
+            connection.execute(
+                """
+                INSERT INTO password_reset_tokens
+                    (token_hash, teacher_id, created_at, expires_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    hash_token(token),
+                    teacher_id,
+                    timestamp(created_at),
+                    timestamp(created_at + PASSWORD_RESET_TOKEN_LIFETIME),
+                ),
+            )
+    return token
+
+
+def password_reset_sent_recently(teacher_id):
+    with closing(connect()) as connection:
+        row = connection.execute(
+            """
+            SELECT 1 FROM password_reset_tokens
+            WHERE teacher_id = ? AND created_at > ?
+            """,
+            (teacher_id, timestamp(now() - RESEND_COOLDOWN)),
+        ).fetchone()
+    return row is not None
+
+
+def reset_password(token, new_password):
+    password_hash = hash_password(new_password)
+    with closing(connect()) as connection:
+        with connection:
+            row = connection.execute(
+                """
+                SELECT teacher_id FROM password_reset_tokens
+                WHERE token_hash = ? AND expires_at > ?
+                """,
+                (hash_token(token), timestamp(now())),
+            ).fetchone()
+            if row is None:
+                return False
+            teacher_id = row["teacher_id"]
+            connection.execute(
+                "UPDATE teachers SET password_hash = ? WHERE id = ?",
+                (password_hash, teacher_id),
+            )
+            connection.execute(
+                "DELETE FROM password_reset_tokens WHERE teacher_id = ?", (teacher_id,)
+            )
+            connection.execute("DELETE FROM sessions WHERE teacher_id = ?", (teacher_id,))
+    return True
+
+
+def update_teacher_name(teacher_id, name):
+    with closing(connect()) as connection:
+        with connection:
+            connection.execute(
+                "UPDATE teachers SET name = ? WHERE id = ?", (name, teacher_id)
+            )
+            return connection.execute(
+                "SELECT * FROM teachers WHERE id = ?", (teacher_id,)
+            ).fetchone()
+
+
+def delete_teacher(teacher):
+    with closing(connect()) as connection:
+        with connection:
+            connection.execute(
+                "DELETE FROM games_gamerecord WHERE username = ?", (teacher["email"],)
+            )
+            connection.execute("DELETE FROM teachers WHERE id = ?", (teacher["id"],))
 
 
 def create_session(teacher_id):

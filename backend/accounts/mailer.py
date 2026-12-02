@@ -2,6 +2,7 @@ import logging
 import os
 import smtplib
 from email.message import EmailMessage
+from html import escape
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,24 +12,101 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 logger = logging.getLogger("uvicorn.error")
 
+BLUE = "#4682b4"
+BLUE_DARK = "#2f5f8a"
+BLUE_LIGHT = "#eaf2f8"
+BORDER = "#c9dbea"
+FONT = "system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+
+
+def frontend_link(path, token):
+    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    return f"{frontend_url}/{path}?token={token}"
+
 
 def verification_link(token):
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-    return f"{frontend_url}/verify-email?token={token}"
+    return frontend_link("verify-email", token)
+
+
+def password_reset_link(token):
+    return frontend_link("reset-password", token)
+
+
+def render_html(name, paragraphs, button_label, link, footnote):
+    body = "".join(
+        f'<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{BLUE_DARK};">'
+        f"{escape(paragraph)}</p>"
+        for paragraph in paragraphs
+    )
+    safe_link = escape(link, quote=True)
+    return f"""\
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;background:{BLUE_LIGHT};font-family:{FONT};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{BLUE_LIGHT};padding:32px 16px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid {BORDER};border-radius:8px;overflow:hidden;">
+<tr><td style="background:{BLUE};padding:20px 32px;font-family:{FONT};font-size:26px;font-weight:600;color:#ffffff;letter-spacing:0.2px;">EduBuild</td></tr>
+<tr><td style="padding:32px;font-family:{FONT};">
+<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{BLUE_DARK};">Hi {escape(name)},</p>
+{body}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">
+<tr><td style="background:{BLUE};border-radius:6px;">
+<a href="{safe_link}" style="display:inline-block;padding:12px 24px;font-family:{FONT};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;">{escape(button_label)}</a>
+</td></tr>
+</table>
+<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:{BLUE_DARK};">If the button doesn't work, copy this link into your browser:</p>
+<p style="margin:0 0 24px;font-size:14px;line-height:1.5;word-break:break-all;"><a href="{safe_link}" style="color:{BLUE};">{escape(link)}</a></p>
+<p style="margin:0;font-size:14px;line-height:1.5;color:{BLUE_DARK};">{escape(footnote)}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+def build_email(to_address, subject, name, paragraphs, button_label, link, footnote):
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = os.getenv("SMTP_FROM") or os.getenv("SMTP_USERNAME", "")
+    message["To"] = to_address
+    text_body = "\n\n".join(paragraphs)
+    message.set_content(f"Hi {name},\n\n{text_body}\n\n{link}\n\n{footnote}\n")
+    message.add_alternative(
+        render_html(name, paragraphs, button_label, link, footnote), subtype="html"
+    )
+    return message
 
 
 def build_verification_email(to_address, name, link):
-    message = EmailMessage()
-    message["Subject"] = "Verify your EduBuild email"
-    message["From"] = os.getenv("SMTP_FROM") or os.getenv("SMTP_USERNAME", "")
-    message["To"] = to_address
-    message.set_content(
-        f"Hi {name},\n\n"
-        "Thanks for signing up for EduBuild. Confirm your email address by opening this link:\n\n"
-        f"{link}\n\n"
-        "The link expires in 24 hours. If you didn't create an EduBuild account, you can ignore this email.\n"
+    return build_email(
+        to_address,
+        "Verify your EduBuild email",
+        name,
+        [
+            "Thanks for signing up for EduBuild. "
+            "Confirm your email address to activate your account."
+        ],
+        "Verify my email",
+        link,
+        "The link expires in 24 hours. "
+        "If you didn't create an EduBuild account, you can ignore this email.",
     )
-    return message
+
+
+def build_password_reset_email(to_address, name, link):
+    return build_email(
+        to_address,
+        "Reset your EduBuild password",
+        name,
+        ["We got a request to reset the password for your EduBuild account."],
+        "Reset my password",
+        link,
+        "The link expires in 1 hour. If you didn't ask to reset your password, "
+        "you can ignore this email and your password will stay the same.",
+    )
 
 
 def send_message(message, host):
@@ -47,17 +125,29 @@ def send_message(message, host):
         server.send_message(message)
 
 
-def send_verification_email(to_address, name, token):
-    link = verification_link(token)
+def deliver(message, to_address, link, kind):
     host = os.getenv("SMTP_HOST")
     if not host:
         logger.warning(
-            "SMTP_HOST is not set, so no email was sent. Verification link for %s: %s",
+            "SMTP_HOST is not set, so no email was sent. %s link for %s: %s",
+            kind,
             to_address,
             link,
         )
         return
     try:
-        send_message(build_verification_email(to_address, name, link), host)
+        send_message(message, host)
     except (smtplib.SMTPException, OSError):
-        logger.exception("Could not send the verification email to %s", to_address)
+        logger.exception("Could not send the %s email to %s", kind.lower(), to_address)
+
+
+def send_verification_email(to_address, name, token):
+    link = verification_link(token)
+    deliver(build_verification_email(to_address, name, link), to_address, link, "Verification")
+
+
+def send_password_reset_email(to_address, name, token):
+    link = password_reset_link(token)
+    deliver(
+        build_password_reset_email(to_address, name, link), to_address, link, "Password reset"
+    )

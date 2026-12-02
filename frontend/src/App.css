@@ -13,6 +13,12 @@
 }
 .auth-form h1 {
   text-align: center;
+  font-size: 40px;
+  letter-spacing: -1px;
+  overflow-wrap: break-word;
+  @media (max-width: 1024px) {
+    font-size: 32px;
+  }
 }
 .auth-form label {
   display: flex;
@@ -22,12 +28,64 @@
 }
 .auth-form p {
   text-align: center;
+  overflow-wrap: anywhere;
+}
+.auth-form .form-link {
+  margin-top: -8px;
+  text-align: right;
+  font-size: 15px;
 }
 .form-error {
   color: #b42318;
   background: #fef3f2;
   border-radius: 6px;
   padding: 8px 12px;
+}
+.form-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  background: var(--blue-light);
+}
+.danger-zone fieldset {
+  border-color: #f4c7c3;
+}
+.danger-zone legend {
+  color: #b42318;
+}
+.settings-button {
+  align-self: flex-start;
+}
+.my-games {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px 32px;
+}
+.my-games h1 {
+  margin-bottom: 0;
+}
+.my-games ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.danger-button {
+  align-self: flex-start;
+  background: #b42318;
+  border-color: #b42318;
+}
+.danger-button:hover {
+  background: #912018;
+  border-color: #912018;
 }
 
 .page-form {

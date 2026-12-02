@@ -6,6 +6,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import RequireAuth from './auth/RequireAuth'
 import Layout from './components/Layout'
 import { CurrentGameProvider } from './game/CurrentGameProvider'
+import ForgotPassword from './pages/ForgotPassword'
 import GamePage from './pages/GamePage'
 import Generating from './pages/Generating'
 import Landing from './pages/Landing'
@@ -14,6 +15,8 @@ import MyGames from './pages/MyGames'
 import NotFound from './pages/NotFound'
 import Play from './pages/Play'
 import Register from './pages/Register'
+import ResetPassword from './pages/ResetPassword'
+import Settings from './pages/Settings'
 import VerifyEmail from './pages/VerifyEmail'
 import './App.css'
 
@@ -36,9 +39,12 @@ function App() {
               <Route path="login" element={<Login />} />
               <Route path="register" element={<Register />} />
               <Route path="verify-email" element={<VerifyEmail />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
+              <Route path="reset-password" element={<ResetPassword />} />
 
               <Route element={<RequireAuth />}>
                 <Route path="dashboard" element={<MyGames />} />
+                <Route path="settings" element={<Settings />} />
                 <Route
                   path="create"
                   element={

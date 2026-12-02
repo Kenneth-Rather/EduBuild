@@ -37,15 +37,27 @@ class AccountTests(unittest.TestCase):
             with connection:
                 connection.execute("DELETE FROM sessions")
                 connection.execute("DELETE FROM email_verification_tokens")
+                connection.execute("DELETE FROM password_reset_tokens")
+                connection.execute("DELETE FROM games_gamerecord")
                 connection.execute("DELETE FROM teachers")
         self.client_context = TestClient(app)
         self.client = self.client_context.__enter__()
         self.mailer_patcher = patch("accounts.routes.send_verification_email")
         self.send_email = self.mailer_patcher.start()
+        self.reset_mailer_patcher = patch("accounts.routes.send_password_reset_email")
+        self.send_reset_email = self.reset_mailer_patcher.start()
 
     def tearDown(self):
+        self.reset_mailer_patcher.stop()
         self.mailer_patcher.stop()
         self.client_context.__exit__(None, None, None)
+
+    def register_and_verify(self, **kwargs):
+        self.register(**kwargs)
+        self.client.post("/api/auth/verify-email/", json={"token": self.last_token()})
+
+    def last_reset_token(self):
+        return self.send_reset_email.call_args.args[2]
 
     def register(self, name="Mia", email=EMAIL, password=PASSWORD):
         return self.client.post(
@@ -78,12 +90,21 @@ class AccountTests(unittest.TestCase):
 
     def test_login_is_refused_until_email_is_verified(self):
         self.register()
+        self.send_email.reset_mock()
 
         response = self.login()
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["code"], "email_not_verified")
         self.assertNotIn(services.SESSION_COOKIE, self.client.cookies)
+        self.send_email.assert_not_called()
+
+    def test_login_with_unregistered_email_says_no_account(self):
+        response = self.login(email="nobody@gmail.com")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "account_not_found")
+        self.send_email.assert_not_called()
 
     def test_verified_teacher_can_log_in_and_out(self):
         self.register()
@@ -159,7 +180,6 @@ class AccountTests(unittest.TestCase):
         self.client.post("/api/auth/verify-email/", json={"token": self.last_token()})
 
         self.assertEqual(self.login(password="wrong-password").status_code, 401)
-        self.assertEqual(self.login(email="nobody@gmail.com").status_code, 401)
         stored = self.teacher_row()["password_hash"]
         self.assertTrue(stored.startswith("scrypt$"))
         self.assertNotIn(PASSWORD, stored)
@@ -183,6 +203,99 @@ class AccountTests(unittest.TestCase):
         )
         self.assertEqual(soon.json(), unknown.json())
         self.assertEqual(again.json(), unknown.json())
+
+    def test_forgot_password_resets_password_and_ends_sessions(self):
+        self.register_and_verify()
+        self.login()
+
+        response = self.client.post("/api/auth/forgot-password/", json={"email": EMAIL})
+        self.assertEqual(response.status_code, 200)
+        self.send_reset_email.assert_called_once()
+        token = self.last_reset_token()
+
+        reset = self.client.post(
+            "/api/auth/reset-password/",
+            json={"token": token, "password": "brand-new-password"},
+        )
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+        self.assertEqual(self.login().status_code, 401)
+        self.assertEqual(self.login(password="brand-new-password").status_code, 200)
+        stored = self.teacher_row()["password_hash"]
+        self.assertTrue(stored.startswith("scrypt$"))
+        self.assertNotIn("brand-new-password", stored)
+
+        again = self.client.post(
+            "/api/auth/reset-password/",
+            json={"token": token, "password": "another-password"},
+        )
+        self.assertEqual(again.status_code, 400)
+
+    def test_forgot_password_for_unknown_email_sends_nothing(self):
+        response = self.client.post(
+            "/api/auth/forgot-password/", json={"email": "nobody@gmail.com"}
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "account_not_found")
+        self.send_reset_email.assert_not_called()
+
+    def test_expired_reset_token_and_short_password_are_rejected(self):
+        self.register_and_verify()
+        self.client.post("/api/auth/forgot-password/", json={"email": EMAIL})
+        token = self.last_reset_token()
+
+        short = self.client.post(
+            "/api/auth/reset-password/", json={"token": token, "password": "short"}
+        )
+        later = services.now() + services.PASSWORD_RESET_TOKEN_LIFETIME + timedelta(seconds=1)
+        with patch("accounts.services.now", return_value=later):
+            expired = self.client.post(
+                "/api/auth/reset-password/",
+                json={"token": token, "password": "brand-new-password"},
+            )
+
+        self.assertEqual(short.status_code, 400)
+        self.assertEqual(expired.status_code, 400)
+        self.assertEqual(self.login().status_code, 200)
+
+    def test_delete_account_needs_password_and_removes_teacher(self):
+        self.register_and_verify()
+        self.login()
+
+        wrong = self.client.post(
+            "/api/auth/delete-account/", json={"password": "wrong-password"}
+        )
+        self.assertEqual(wrong.status_code, 401)
+        self.assertIsNotNone(self.teacher_row())
+
+        response = self.client.post("/api/auth/delete-account/", json={"password": PASSWORD})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.teacher_row())
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+        self.assertEqual(self.login().json()["code"], "account_not_found")
+
+    def test_logged_in_teacher_can_change_name(self):
+        self.register_and_verify()
+        self.login()
+
+        blank = self.client.post("/api/auth/update-name/", json={"name": "   "})
+        response = self.client.post("/api/auth/update-name/", json={"name": "  Ms. Fisher "})
+
+        self.assertEqual(blank.status_code, 400)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["teacher"]["name"], "Ms. Fisher")
+        self.assertEqual(self.client.get("/api/auth/me/").json()["teacher"]["name"], "Ms. Fisher")
+
+    def test_change_name_requires_login(self):
+        response = self.client.post("/api/auth/update-name/", json={"name": "Someone"})
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_delete_account_requires_login(self):
+        response = self.client.post("/api/auth/delete-account/", json={"password": PASSWORD})
+
+        self.assertEqual(response.status_code, 401)
 
 
 if __name__ == "__main__":

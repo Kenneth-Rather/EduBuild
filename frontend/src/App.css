@@ -170,29 +170,6 @@
   border-bottom-color: var(--blue);
 }
 
-.edit-request {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  max-width: 560px;
-  margin: 24px auto;
-  padding: 0 16px;
-  box-sizing: border-box;
-  text-align: left;
-}
-.edit-request label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  font-weight: 600;
-}
-.edit-request textarea {
-  resize: vertical;
-}
-
 /* Hidden on screen, still read by screen readers. */
 .visually-hidden {
   position: absolute;

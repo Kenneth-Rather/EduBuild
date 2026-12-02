@@ -167,7 +167,9 @@ function TriviaGame({ title, data }: TriviaGameProps) {
             <p className={gotItRight ? 'trivia-right' : 'trivia-wrong'}>
               {gotItRight ? 'Correct!' : `Not quite. The answer is ${q.answer}.`}
             </p>
-            <p className="trivia-source">From the lesson: “{q.source}”</p>
+            {q.source && (
+              <p className="trivia-source">From the lesson: “{q.source}”</p>
+            )}
             <button
               type="button"
               className="trivia-big-button"

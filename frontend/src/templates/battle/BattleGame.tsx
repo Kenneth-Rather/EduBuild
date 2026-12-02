@@ -263,7 +263,9 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
                   <p>
                     Answer: <strong>{q.answer}</strong>
                   </p>
-                  <p className="battle-review-source">“{q.source}”</p>
+                  {q.source && (
+                    <p className="battle-review-source">“{q.source}”</p>
+                  )}
                 </li>
               ))}
             </ol>

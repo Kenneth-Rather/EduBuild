@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import Button from '../components/Button'
-import EditRequest from '../components/EditRequest'
 import GamePlayer from '../components/GamePlayer'
+import QuestionEditor from '../components/QuestionEditor'
 import SharePopup from '../components/SharePopup'
+import { LEAVE_MESSAGE, useLeaveWarning } from '../game/useLeaveWarning'
 import { useCurrentGame } from '../game/useCurrentGame'
 
 function GamePage() {
@@ -13,33 +14,84 @@ function GamePage() {
   const navigate = useNavigate()
   const [tab, setTab] = useState<'play' | 'edit'>('play')
   const [sharing, setSharing] = useState(false)
-  const { game } = useCurrentGame()
+  // True while the Edit tab has changes that aren't saved yet.
+  const [unsaved, setUnsaved] = useState(false)
+  // Changes after each save, so the Play tab starts a fresh game.
+  const [playRound, setPlayRound] = useState(0)
+  const { game, updateQuestions } = useCurrentGame()
+
+  useLeaveWarning(unsaved)
+
+  // Leaving the Edit tab or the page loses unsaved changes: ask first.
+  // Returns false if the teacher wants to stay.
+  function okToLeave() {
+    if (unsaved && !confirm(LEAVE_MESSAGE)) return false
+    setUnsaved(false)
+    return true
+  }
+
+  const questions = game?.status === 'done' ? game.data?.questions : undefined
 
   return (
     <>
       <h1>{game?.request.name || 'Untitled game'}</h1>
 
       <div role="tablist">
-        <Button onClick={() => setTab('play')} aria-selected={tab === 'play'}>
+        <Button
+          onClick={() => okToLeave() && setTab('play')}
+          aria-selected={tab === 'play'}
+        >
           Play
         </Button>
         <Button onClick={() => setTab('edit')} aria-selected={tab === 'edit'}>
           Edit
         </Button>
       </div>
-      {tab === 'play' ? <GamePlayer gameId={id} /> : <EditRequest gameId={id} />}
+      {tab === 'play' ? (
+        <GamePlayer key={playRound} gameId={id} />
+      ) : questions && game ? (
+        <QuestionEditor
+          questions={questions}
+          genre={game.request.genre}
+          grade={game.request.grade}
+          onDirtyChange={setUnsaved}
+          onSave={(edited) => {
+            updateQuestions(edited)
+            setUnsaved(false)
+            // Run the demo with the saved questions.
+            setPlayRound((n) => n + 1)
+            setTab('play')
+          }}
+        />
+      ) : (
+        <p>Game not found.</p>
+      )}
 
-      <Button onClick={() => navigate('/dashboard')}>Save</Button>
+      <Button onClick={() => okToLeave() && navigate('/dashboard')}>Save</Button>
       <Button
         onClick={() => {
-          if (confirm('Regenerate this game?')) {
+          if (confirm('Regenerate this game?') && okToLeave()) {
             navigate(`/games/${id}/generating`)
           }
         }}
       >
         Regenerate
       </Button>
-      <Button onClick={() => setSharing(true)}>Share</Button>
+      <Button
+        onClick={() => {
+          // Sharing doesn't leave the page, so the edits stay on screen.
+          if (
+            !unsaved ||
+            confirm(
+              'Your latest question changes aren\'t saved, so students would get the last saved version. Share anyway?',
+            )
+          ) {
+            setSharing(true)
+          }
+        }}
+      >
+        Share
+      </Button>
 
       {sharing && <SharePopup gameId={id} onClose={() => setSharing(false)} />}
     </>

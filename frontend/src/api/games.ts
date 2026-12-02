@@ -154,13 +154,3 @@ async function requestJson(
   }
   return body;
 }
-
-// Asks the AI to change a game, in the teacher's own words.
-// TODO: the backend has no edit endpoint yet; this pretends it worked.
-export async function requestGameEdit(
-  gameId: string,
-  request: string,
-): Promise<void> {
-  void gameId;
-  void request;
-}

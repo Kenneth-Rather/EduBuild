@@ -107,6 +107,28 @@ class GenerateGameTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(record, (TEACHER_EMAIL, "Generated Trivia Game"))
 
+    def test_monster_battle_generation_uses_its_playtest_adapter(self):
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ) as generate:
+            response = self.client.post(
+                "/api/generate-game/",
+                json={
+                    "text": "Water changes state with temperature.",
+                    "genre": "Monster Battle",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            generate.call_args.kwargs["genre"],
+            "Monster Battle",
+        )
+        self.assertEqual(
+            self.playtest_mock.call_args.kwargs["template_id"],
+            "monster-battle",
+        )
+
     def test_generate_game_requires_login(self):
         with TestClient(app) as anonymous_client:
             response = anonymous_client.post(

@@ -16,9 +16,10 @@ ARTIFACTS_DIR = Path(
     )
 )
 
+MONSTER_BATTLE_HITS_PER_WAVE = (3, 5, 5, 4, 5)
 
-def _trivia_test_page(title: str, questions: list[dict]) -> str:
-    """Render a safe, browser-playable trivia contract for the test agent."""
+
+def _game_data(title: str, questions: list[dict]) -> str:
     data = json.dumps(
         {"title": title, "questions": questions},
         ensure_ascii=True,
@@ -31,7 +32,12 @@ def _trivia_test_page(title: str, questions: list[dict]) -> str:
         ("\u2029", "\\u2029"),
     ):
         data = data.replace(character, escaped)
+    return data
 
+
+def _trivia_test_page(title: str, questions: list[dict]) -> str:
+    """Render a safe, browser-playable trivia contract for the test agent."""
+    data = _game_data(title, questions)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -132,6 +138,114 @@ def _trivia_test_page(title: str, questions: list[dict]) -> str:
 </html>"""
 
 
+def _monster_battle_test_page(title: str, questions: list[dict]) -> str:
+    """Render a browser-playable battle flow for the test agent."""
+    data = _game_data(title, questions)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EduBuild Monster Battle playtest</title>
+  <style>
+    body {{ font: 18px system-ui, sans-serif; margin: 3rem auto; max-width: 48rem; padding: 0 1rem; }}
+    button {{ cursor: pointer; display: block; font: inherit; margin: .75rem 0; padding: .7rem 1rem; }}
+    input {{ font: inherit; padding: .5rem; }}
+    #screen {{ min-height: 20rem; }}
+  </style>
+</head>
+<body>
+  <main id="screen" aria-live="polite"></main>
+  <script>
+    const game = {data};
+    const screen = document.querySelector("#screen");
+    const waveLengths = {json.dumps(MONSTER_BATTLE_HITS_PER_WAVE)};
+    let hitCount = 0;
+
+    function addText(parent, tag, text, className) {{
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      parent.append(element);
+      return element;
+    }}
+
+    function showStart() {{
+      screen.replaceChildren();
+      addText(screen, "h1", game.title, "game-title");
+      addText(screen, "p", "Monster Battle");
+      const start = addText(screen, "button", "Start");
+      start.type = "button";
+      start.addEventListener("click", () => {{
+        hitCount = 0;
+        showQuestion();
+      }});
+    }}
+
+    function showQuestion() {{
+      if (hitCount === waveLengths.reduce((total, count) => total + count, 0)) {{
+        screen.replaceChildren();
+        addText(screen, "h1", "Victory!", "game-end");
+        addText(screen, "p", "You beat every wave and the boss!");
+        return;
+      }}
+
+      let wave = 0;
+      let hitsInWave = hitCount;
+      while (hitsInWave >= waveLengths[wave]) {{
+        hitsInWave -= waveLengths[wave];
+        wave += 1;
+      }}
+      const question = game.questions[hitCount % game.questions.length];
+      screen.replaceChildren();
+      addText(screen, "p", `Wave ${{wave + 1}} of ${{waveLengths.length}}`);
+      addText(screen, "h2", question.question, "game-question");
+      if (question.type === "type_answer" || question.type === "fill_in_blank") {{
+        const answer = document.createElement("input");
+        answer.className = "game-answer";
+        answer.setAttribute("aria-label", "Your answer");
+        screen.append(answer);
+        const attack = addText(screen, "button", "Attack!");
+        attack.type = "button";
+        attack.addEventListener("click", () => {{
+          if (answer.value.trim()) showHit(question, answer.value);
+        }});
+        answer.addEventListener("keydown", (event) => {{
+          if (event.key === "Enter" && answer.value.trim()) {{
+            showHit(question, answer.value);
+          }}
+        }});
+      }} else {{
+        for (const choice of question.choices) {{
+          const button = addText(screen, "button", choice, "game-choice");
+          button.type = "button";
+          button.addEventListener("click", () => showHit(question, choice));
+        }}
+      }}
+    }}
+
+    function showHit(question, answer) {{
+      const correct = question.type === "type_answer" || question.type === "fill_in_blank"
+        ? [question.answer, ...(question.accepted_answers || [])]
+            .some((accepted) => accepted.trim().toLowerCase() === answer.trim().toLowerCase())
+        : answer === question.answer;
+      screen.replaceChildren();
+      addText(screen, "p", question.question, "game-question");
+      addText(screen, "p", correct ? "Hit!" : "Incorrect.", "game-feedback");
+      const next = addText(screen, "button", "Keep fighting", "game-next");
+      next.type = "button";
+      next.addEventListener("click", () => {{
+        hitCount += 1;
+        showQuestion();
+      }});
+    }}
+
+    showStart();
+  </script>
+</body>
+</html>"""
+
+
 def _failure_guidance(check_name: str) -> str:
     guidance = {
         "template_supported": (
@@ -141,6 +255,10 @@ def _failure_guidance(check_name: str) -> str:
             "Regenerate or edit the game so every question has a non-empty prompt, "
             "choices, and an answer that matches one of its choices."
         ),
+        "battle_question_set_valid": (
+            "Regenerate the battle questions so each has a prompt, source, answer, "
+            "and valid choices or a short typed answer."
+        ),
         "start_screen_without_console_errors": (
             "Inspect the recorded browser error details and fix the template startup error."
         ),
@@ -149,6 +267,9 @@ def _failure_guidance(check_name: str) -> str:
         ),
         "browser_started": (
             "Install the Playwright Chromium browser with `python -m playwright install chromium`."
+        ),
+        "battle_game_completed": (
+            "Inspect the battle question flow and wave progression in the game template."
         ),
     }
     return guidance.get(
@@ -191,14 +312,14 @@ def run_playtest(
             }
         )
 
-    if template_id != "trivia":
+    if template_id not in {"trivia", "monster-battle"}:
         check(
             "template_supported",
             False,
             f"No playable test adapter is registered for template '{template_id}'.",
         )
     else:
-        valid_questions = (
+        valid_trivia_questions = (
             isinstance(questions, list)
             and bool(questions)
             and all(
@@ -214,12 +335,66 @@ def run_playtest(
                 for question in questions
             )
         )
+        valid_battle_questions = (
+            isinstance(questions, list)
+            and bool(questions)
+            and all(
+                isinstance(question, dict)
+                and isinstance(question.get("question"), str)
+                and bool(question["question"].strip())
+                and isinstance(question.get("source"), str)
+                and bool(question["source"].strip())
+                and isinstance(question.get("answer"), str)
+                and bool(question["answer"].strip())
+                and (
+                    (
+                        question.get("type", "multiple_choice")
+                        in {"multiple_choice", "true_false"}
+                        and isinstance(question.get("choices"), list)
+                        and len(question["choices"]) >= 2
+                        and all(
+                            isinstance(choice, str) and choice
+                            for choice in question["choices"]
+                        )
+                        and len(set(question["choices"])) == len(question["choices"])
+                        and question["answer"] in question["choices"]
+                        and (
+                            question.get("type") != "true_false"
+                            or set(question["choices"]) == {"True", "False"}
+                        )
+                    )
+                    or (
+                        question.get("type") in {"type_answer", "fill_in_blank"}
+                        and len(question["answer"].split()) <= 3
+                        and (
+                            "accepted_answers" not in question
+                            or (
+                                isinstance(question["accepted_answers"], list)
+                                and all(
+                                    isinstance(answer, str)
+                                    for answer in question["accepted_answers"]
+                                )
+                            )
+                        )
+                    )
+                )
+                for question in questions
+            )
+        )
+        valid_questions = (
+            valid_trivia_questions if template_id == "trivia" else valid_battle_questions
+        )
+        check_name = (
+            "question_set_valid"
+            if template_id == "trivia"
+            else "battle_question_set_valid"
+        )
         check(
-            "question_set_valid",
+            check_name,
             valid_questions,
             ""
             if valid_questions
-            else "Questions must have a prompt, at least two choices, and an answer in the choice list.",
+            else "Questions must have a prompt, source, and valid answer format for this game.",
         )
 
         if valid_questions:
@@ -248,9 +423,12 @@ def run_playtest(
                         else None,
                     )
                     page.on("pageerror", lambda error: browser_errors.append(str(error)))
-                    page.set_content(
-                        _trivia_test_page(title, questions), wait_until="load"
+                    test_page = (
+                        _trivia_test_page(title, questions)
+                        if template_id == "trivia"
+                        else _monster_battle_test_page(title, questions)
                     )
+                    page.set_content(test_page, wait_until="load")
                     page.get_by_role("button", name="Start", exact=True).wait_for(
                         state="visible", timeout=5000
                     )
@@ -276,7 +454,7 @@ def run_playtest(
                         else "Question prompts must be unique so each shown question maps to one answer key.",
                     )
 
-                    if unique_questions and not browser_errors:
+                    if unique_questions and not browser_errors and template_id == "trivia":
                         page.get_by_role("button", name="Start", exact=True).click()
                         played_questions = []
                         for question_number in range(len(questions)):
@@ -373,6 +551,61 @@ def run_playtest(
                                 )
                                 else "End-screen review does not match the saved questions.",
                             )
+                            page.screenshot(path=str(end_path), full_page=True)
+                    elif unique_questions and not browser_errors:
+                        page.get_by_role("button", name="Start", exact=True).click()
+                        seen_questions = set()
+                        for hit_number in range(sum(MONSTER_BATTLE_HITS_PER_WAVE)):
+                            question = questions[hit_number % len(questions)]
+                            displayed_question = page.locator(".game-question").inner_text()
+                            matches_question = displayed_question == question["question"]
+                            check(
+                                f"battle_hit_{hit_number + 1}_question_is_saved",
+                                matches_question,
+                                ""
+                                if matches_question
+                                else f"The battle displayed an unexpected question: {displayed_question}",
+                            )
+                            if not matches_question:
+                                break
+                            seen_questions.add(displayed_question)
+
+                            if question.get("type") in {"type_answer", "fill_in_blank"}:
+                                answer = question["answer"]
+                                if (
+                                    hit_number >= len(questions)
+                                    and question.get("accepted_answers")
+                                ):
+                                    answer = question["accepted_answers"][0]
+                                page.get_by_role("textbox", name="Your answer").fill(
+                                    answer
+                                )
+                                page.get_by_role("button", name="Attack!").click()
+                            else:
+                                page.get_by_role(
+                                    "button", name=question["answer"], exact=True
+                                ).click()
+                            page.get_by_text("Hit!", exact=True).wait_for(
+                                state="visible", timeout=3000
+                            )
+                            page.get_by_role(
+                                "button", name="Keep fighting", exact=True
+                            ).click()
+
+                        completed = (
+                            seen_questions == set(expected_questions)
+                            and page.get_by_role(
+                                "heading", name="Victory!", exact=True
+                            ).is_visible()
+                        )
+                        check(
+                            "battle_game_completed",
+                            completed,
+                            ""
+                            if completed
+                            else "The battle did not play every saved question and reach its victory screen.",
+                        )
+                        if completed:
                             page.screenshot(path=str(end_path), full_page=True)
 
                     check(

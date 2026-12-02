@@ -23,6 +23,23 @@ QUESTIONS = [
     },
 ]
 
+BATTLE_QUESTIONS = [
+    {
+        "type": "multiple_choice",
+        "question": "What does water become when it freezes?",
+        "choices": ["Ice", "Steam", "Sand"],
+        "answer": "Ice",
+        "source": "Water freezes into ice.",
+    },
+    {
+        "type": "type_answer",
+        "question": "What does water become when it boils?",
+        "answer": "steam",
+        "accepted_answers": ["water vapor"],
+        "source": "Water boils into steam.",
+    },
+]
+
 
 def chromium_installed():
     try:
@@ -78,6 +95,21 @@ class PlaytestReportTests(unittest.TestCase):
             report["failure_summary"][0]["check"], "question_set_valid"
         )
 
+    def test_invalid_battle_question_is_reported_as_failure(self):
+        invalid_questions = [{**BATTLE_QUESTIONS[1], "answer": ""}]
+
+        report = playtest.run_playtest(
+            playtest_id="13b94ed69f314d2d9a48501f815f27fd",
+            template_id="monster-battle",
+            title="Invalid battle",
+            questions=invalid_questions,
+        )
+
+        self.assertEqual(report["status"], "FAIL")
+        self.assertEqual(
+            report["failure_summary"][0]["check"], "battle_question_set_valid"
+        )
+
     def test_invalid_report_id_is_not_read_as_a_path(self):
         self.assertIsNone(playtest.read_report("..\\..\\db.sqlite3"))
 
@@ -98,6 +130,27 @@ class PlaytestReportTests(unittest.TestCase):
         self.assertEqual(
             playtest.read_report(report["playtest_id"]),
             report,
+        )
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "video"))
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "start"))
+        self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "end"))
+
+    @unittest.skipUnless(
+        chromium_installed(),
+        "Install headless Chromium with `python -m playwright install chromium`.",
+    )
+    def test_monster_battle_template_is_played_to_victory_and_saved(self):
+        report = playtest.run_playtest(
+            playtest_id="86d1c777a7b4470aa61b26a6f6f130d3",
+            template_id="monster-battle",
+            title="Water battle",
+            questions=BATTLE_QUESTIONS,
+        )
+
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(all(check["passed"] for check in report["checks"]))
+        self.assertIn(
+            "battle_game_completed", [check["name"] for check in report["checks"]]
         )
         self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "video"))
         self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "start"))

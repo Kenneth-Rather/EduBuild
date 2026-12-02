@@ -18,9 +18,9 @@ function LessonUpload({ uppy }: { uppy: Uppy }) {
       />
       {/* Uppy hides its own note on short dashboards, so show it here. */}
       <p className="upload-note">
-        Text files (.txt) only ·{' '}
-        {MAX_FILES === 1 ? 'one file' : `up to ${MAX_FILES} files`}, up to{' '}
-        {MAX_FILE_SIZE_MB} MB
+        PDF, Word (.docx), PowerPoint (.pptx) or text ·{' '}
+        up to {MAX_FILES} files, up to{' '}
+        {MAX_FILE_SIZE_MB} MB each
       </p>
     </div>
   )

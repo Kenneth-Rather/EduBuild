@@ -99,7 +99,7 @@ class GenerateGameTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "success")
-        generate.assert_called_once_with("The water cycle.", "4", "Medium")
+        generate.assert_called_once_with("The water cycle.", "4", "Medium", 5)
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             record = connection.execute(
                 "SELECT username, game_name FROM games_gamerecord"
@@ -132,14 +132,14 @@ class GenerateGameTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["message"], "Request body must contain valid JSON.")
 
-    def test_non_text_upload_is_rejected(self):
+    def test_unsupported_file_type_is_rejected(self):
         response = self.client.post(
             "/api/generate-game/",
-            files={"file": ("lesson.pdf", b"not a text file", "application/pdf")},
+            files={"file": ("lesson.doc", b"old word file", "application/msword")},
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["message"], "Uploaded files must use the .txt extension.")
+        self.assertIn("isn't a supported file type", response.json()["message"])
 
     def test_non_utf8_text_upload_is_rejected(self):
         response = self.client.post(
@@ -150,7 +150,7 @@ class GenerateGameTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json()["message"],
-            "Uploaded text files must use UTF-8 encoding.",
+            "lesson.txt must be saved as UTF-8 text.",
         )
 
     def test_non_post_method_returns_existing_error_shape(self):
@@ -180,6 +180,44 @@ class GenerateGameTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["status"], "error")
+
+    def test_teacher_chosen_question_count_is_used(self):
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ) as generate:
+            response = self.client.post(
+                "/api/generate-game/",
+                data={"num_questions": "10"},
+                files={"file": ("lesson.txt", b"The water cycle.", "text/plain")},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(generate.call_args.args[3], 10)
+
+    def test_question_count_defaults_to_five(self):
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ) as generate:
+            self.client.post("/api/generate-game/", json={"text": "Cats are mammals."})
+
+        self.assertEqual(generate.call_args.args[3], 5)
+
+    def test_invalid_question_count_is_rejected(self):
+        for bad in ("0", "21", "ten", 2.5, True):
+            with self.subTest(num_questions=bad), patch(
+                "games.routes.generate_trivia_questions"
+            ) as generate:
+                response = self.client.post(
+                    "/api/generate-game/",
+                    json={"text": "Cats are mammals.", "num_questions": bad},
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(
+                    response.json()["message"],
+                    "Number of questions must be between 1 and 20.",
+                )
+                generate.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -227,6 +227,23 @@ async def get_generation_job_playtest(job_id: str):
     return report
 
 
+def count_flags(flags):
+    """How many questions the verifier fixed and removed (FR-8)."""
+    return {
+        action: sum(1 for f in flags if f["action"] == action)
+        for action in ("fixed", "removed")
+    }
+
+
+def log_flags(job_id, flags):
+    """Write each flagged question to the server log, so the team can see why (FR-8)."""
+    for f in flags:
+        print(
+            f"Generation job {job_id}: question {f['question_number']} {f['action']}"
+            f" ({f['reason']}): {f['question']}"
+        )
+
+
 def run_generation_job(job_id, text, uploads, settings):
     """Build the game in a background thread, updating the job's stage as it goes."""
     try:
@@ -236,6 +253,7 @@ def run_generation_job(job_id, text, uploads, settings):
         except (ExtractError, RequestError) as error:
             return jobs.fail(job_id, str(error), error.suggestion)
 
+        flags = []
         questions, error = generate_trivia_questions(
             lesson_text,
             settings["grade"],
@@ -243,7 +261,9 @@ def run_generation_job(job_id, text, uploads, settings):
             settings["num_questions"],
             on_step=lambda step: jobs.set_pipeline_step(job_id, step),
             genre=settings["genre"],
+            flags=flags,
         )
+        log_flags(job_id, flags)
         if error:
             return jobs.fail(job_id, error, jobs.suggestion_for(error))
 
@@ -262,6 +282,7 @@ def run_generation_job(job_id, text, uploads, settings):
             playtest_id=report["playtest_id"],
             playtest_status=report["status"],
             game_id=save_if_passed(settings, questions, report),
+            checks=count_flags(flags),
         )
     except Exception as error:  # never leave the page spinning forever
         print(f"Generation job {job_id} crashed: {error!r}")

@@ -25,14 +25,27 @@ LESSON:
 {lesson}
 """
 
-VERIFIER_PROMPT = """You check trivia questions written for elementary school students.
+VERIFIER_PROMPT = """You check quiz questions written for elementary school students.
 
 For each numbered question below, decide if the lesson supports it:
-the question and its answer must both come from the lesson, and the answer must be correct.
-If a question has "accepted_answers", every one of them must also be a correct answer.
+- the question and its answer must both come from the lesson, and the answer must be correct;
+- if it has "choices", exactly one choice may be correct: if another choice is also right,
+  the question is NOT supported (students who pick it would be marked wrong);
+- if it has "accepted_answers", every one of them must also be a correct answer;
+- "source" must be a sentence copied word for word from the lesson that proves the answer.
+Some questions say "NOTE: this source was not found in the lesson". Check those carefully.
+
+If a question is supported, reply with "supported": true and nothing else for it.
+If it is NOT supported, give a short "reason" a teacher would understand, and a "fixed_question":
+the same question rewritten so the lesson supports it. The fix must keep the same "type" and
+the same JSON fields, use only facts from the lesson, and its "source" must be copied word for
+word from the lesson. If the lesson can't support any fix, set "fixed_question" to null.
 
 Reply with ONLY this JSON, and nothing else:
-{{"results": [{{"question_number": 1, "supported": true}}]}}
+{{"results": [
+  {{"question_number": 1, "supported": true}},
+  {{"question_number": 2, "supported": false, "reason": "...", "fixed_question": {{...}}}}
+]}}
 
 LESSON:
 {lesson}

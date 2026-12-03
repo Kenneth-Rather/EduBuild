@@ -4,8 +4,8 @@ Developed by Kenneth Rather (EduBuild team) for CS 425 Project Part 4.
 The one place where the pipeline talks to AI models.
 
 Every step calls ask(role, prompt). "role" is the job: "writer" writes the
-questions and "verifier" checks them. Each job uses its own Claude model, key,
-and effort level, all read from the private backend/.env file.
+questions and "verifier" checks and fixes them. Each job names the Claude model,
+key, and effort level it uses, all read from the private backend/.env file.
 
 Tests always use the FAKE AI (saved answers), so they are free and repeatable.
 """
@@ -27,10 +27,14 @@ ROLES = {
         "key": "ANTHROPIC_API_KEY_SONNET",
         "effort": "SONNET_EFFORT_DEFAULT",
     },
-    "verifier": {  # checks the questions against the lesson
-        "model": "HAIKU_MODEL",
-        "key": "ANTHROPIC_API_KEY_HAIKU",
-        "effort": "HAIKU_EFFORT",
+    # Checks the questions against the lesson and fixes bad ones (FR-8).
+    # Sonnet, not Haiku: in our Dec 2026 test with planted mistakes, Sonnet
+    # caught 24 of 24 and Haiku 21 of 24 (it missed questions with two right
+    # choices). Sonnet costs about 1-3 cents more per game.
+    "verifier": {
+        "model": "SONNET_MODEL",
+        "key": "ANTHROPIC_API_KEY_SONNET",
+        "effort": "SONNET_EFFORT_DEFAULT",
     },
 }
 

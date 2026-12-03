@@ -6,15 +6,9 @@ db.sqlite3
 prototype_db.sqlite3
 .env
 node_modules/
-
-# Python virtual environment (the one you made, with a dot)
 .venv/
-
-# Other .env files with real secrets, but keep the example file
 .env.*
 !.env.example
-
-# Playtest recordings and reports
 backend/artifacts/
 
 
@@ -24,3 +18,4 @@ frontend/public/assets/mystic_woods*
 
 # macOS Finder folder settings
 .DS_Store
+.vs_code/

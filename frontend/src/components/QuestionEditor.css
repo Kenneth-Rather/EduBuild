@@ -42,7 +42,7 @@
   background: var(--white);
 }
 .editor-card:focus {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--focus);
 }
 .editor-card.has-problems {
   border-color: #b42318;
@@ -74,7 +74,7 @@
   padding: 6px 10px;
   border: 2px solid var(--border);
   border-radius: 8px;
-  color: var(--blue-dark);
+  color: var(--text);
   background: var(--white);
 }
 .question-editor textarea {
@@ -83,7 +83,7 @@
 .question-editor textarea:focus,
 .question-editor input[type="text"]:focus,
 .question-editor select:focus {
-  border-color: var(--blue);
+  border-color: var(--focus);
   outline: none;
 }
 
@@ -151,7 +151,7 @@
 
 .editor-add {
   display: flex;
-  gap: 8px;
+  gap: var(--button-gap);
   align-items: center;
 }
 
@@ -160,7 +160,7 @@
   position: sticky;
   bottom: 0;
   display: flex;
-  gap: 10px;
+  gap: var(--button-gap);
   padding: 10px 0;
   background: var(--white);
   border-top: 2px solid var(--border);
@@ -169,7 +169,7 @@
 .question-editor button.editor-secondary,
 .question-editor button.editor-remove,
 .question-editor button.editor-delete {
-  color: var(--blue);
+  color: var(--steel);
   background: var(--white);
   border-color: var(--border);
 }

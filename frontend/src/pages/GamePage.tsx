@@ -36,7 +36,7 @@ function GamePage() {
     <>
       <h1>{game?.request.name || 'Untitled game'}</h1>
 
-      <div role="tablist">
+      <div role="tablist" className="button-row game-tabs">
         <Button
           onClick={() => okToLeave() && setTab('play')}
           aria-selected={tab === 'play'}
@@ -67,31 +67,33 @@ function GamePage() {
         <p>Game not found.</p>
       )}
 
-      <Button onClick={() => okToLeave() && navigate('/dashboard')}>Save</Button>
-      <Button
-        onClick={() => {
-          if (confirm('Regenerate this game?') && okToLeave()) {
-            navigate(`/games/${id}/generating`)
-          }
-        }}
-      >
-        Regenerate
-      </Button>
-      <Button
-        onClick={() => {
-          // Sharing doesn't leave the page, so the edits stay on screen.
-          if (
-            !unsaved ||
-            confirm(
-              'Your latest question changes aren\'t saved, so students would get the last saved version. Share anyway?',
-            )
-          ) {
-            setSharing(true)
-          }
-        }}
-      >
-        Share
-      </Button>
+      <div className="button-row game-actions">
+        <Button onClick={() => okToLeave() && navigate('/dashboard')}>Save</Button>
+        <Button
+          onClick={() => {
+            if (confirm('Regenerate this game?') && okToLeave()) {
+              navigate(`/games/${id}/generating`)
+            }
+          }}
+        >
+          Regenerate
+        </Button>
+        <Button
+          onClick={() => {
+            // Sharing doesn't leave the page, so the edits stay on screen.
+            if (
+              !unsaved ||
+              confirm(
+                'Your latest question changes aren\'t saved, so students would get the last saved version. Share anyway?',
+              )
+            ) {
+              setSharing(true)
+            }
+          }}
+        >
+          Share
+        </Button>
+      </div>
 
       {sharing && <SharePopup gameId={id} onClose={() => setSharing(false)} />}
     </>

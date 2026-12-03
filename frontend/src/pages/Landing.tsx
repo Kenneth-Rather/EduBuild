@@ -11,7 +11,11 @@ function Landing() {
     <>
       <h1>EduBuild</h1>
       <p>Your all-in-one student engagement tool</p>
-      <Link to="/login">Get Started</Link>
+      <p className="landing-start">
+        <Link to="/login" className="button-link large">
+          Get Started
+        </Link>
+      </p>
     </>
   )
 }

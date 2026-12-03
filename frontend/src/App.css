@@ -48,7 +48,7 @@
   padding: 12px;
   border: 2px solid var(--border);
   border-radius: 6px;
-  background: var(--blue-light);
+  background: var(--tint);
 }
 .danger-zone fieldset {
   border-color: #f4c7c3;
@@ -68,6 +68,35 @@
 }
 .my-games h1 {
   margin-bottom: 0;
+}
+/* Game page: Play/Edit tabs above the game, actions below it. */
+.game-tabs {
+  margin-bottom: 20px;
+}
+/* The tab you're not on is outlined, so the current one stands out. */
+.game-tabs button[aria-selected='false'] {
+  color: var(--steel);
+  background: var(--white);
+  border-color: var(--border);
+}
+.game-tabs button[aria-selected='false']:hover {
+  background: var(--tint);
+  border-color: var(--steel);
+}
+.game-actions {
+  margin-top: 24px;
+}
+/* The share link and its buttons. */
+[aria-label='Share game'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--button-gap);
+  margin-top: 16px;
+}
+
+.landing-start {
+  margin-top: 28px;
 }
 .my-games ul {
   list-style: none;
@@ -114,7 +143,7 @@
 .page-form legend {
   padding: 0 8px;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--text-h);
 }
 .page-form label {
   display: flex;
@@ -137,22 +166,23 @@
   font-weight: 600;
 }
 
-/* Uppy's Dashboard uses its own blue; swap in ours. */
+/* Uppy's Dashboard uses its own blue; swap in ours. Steel, not teal: Uppy
+   uses this colour for link text too. */
 .lesson-upload {
-  --uppy-color-primary: var(--blue);
-  --uppy-color-primary-hover: var(--blue-dark);
+  --uppy-color-primary: var(--steel);
+  --uppy-color-primary-hover: var(--slate);
   --uppy-font-family: var(--sans);
 }
 .lesson-upload .uppy-Dashboard-inner {
   border: 2px dashed var(--border);
   border-radius: 8px;
-  background: var(--blue-light);
+  background: var(--tint);
 }
 .lesson-upload [data-uppy-drag-drop-supported='true'] .uppy-Dashboard-AddFiles {
   border: none;
 }
 .lesson-upload .uppy-Dashboard-AddFiles-title {
-  color: var(--blue-dark);
+  color: var(--text);
 }
 .upload-note {
   margin-top: 4px;
@@ -162,12 +192,12 @@
 .lesson-upload .uppy-DashboardContent-back,
 .lesson-upload .uppy-DashboardContent-addMore,
 .lesson-upload .uppy-Dashboard-Item-reSelect {
-  color: var(--blue);
+  color: var(--link);
   font-weight: 600;
 }
 .lesson-upload .uppy-Dashboard-browse:hover,
 .lesson-upload .uppy-Dashboard-browse:focus {
-  border-bottom-color: var(--blue);
+  border-bottom-color: var(--link);
 }
 
 /* Hidden on screen, still read by screen readers. */

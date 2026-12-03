@@ -13,8 +13,7 @@ from starlette.datastructures import UploadFile
 from uuid import uuid4
 
 from accounts.services import current_teacher
-from database import record_game
-from games import jobs
+from games import jobs, store
 from games.extract import MAX_FILES, ExtractError, extract_text
 from games.playtest import list_reports, read_artifact, read_report, run_playtest
 from games.services import (
@@ -158,6 +157,19 @@ def no_lesson_error():
     )
 
 
+def save_if_passed(settings, questions, report):
+    """Save the game to the teacher's library if it passed its play-test.
+
+    Returns the new game id, or None: a game that failed its play-test is not
+    saved (FR-10).
+    """
+    if report.get("status") != "PASS":
+        return None
+    return store.save_game(
+        settings["teacher_id"], settings, questions, playtest_id=report.get("playtest_id")
+    )
+
+
 # ---- Generation with progress (used by the website) ----
 
 
@@ -180,6 +192,7 @@ async def start_generation_job(request: Request):
         return error_response(str(error), 400, error.suggestion)
 
     settings["username"] = teacher["email"]
+    settings["teacher_id"] = teacher["id"]
     job_id = jobs.create_job()
     jobs.start_in_background(run_generation_job, job_id, text, uploads, settings)
     return {"status": "accepted", "job_id": job_id, "stages": jobs.STAGES}
@@ -231,7 +244,6 @@ def run_generation_job(job_id, text, uploads, settings):
             return jobs.fail(job_id, error, jobs.suggestion_for(error))
 
         jobs.set_stage(job_id, "building")
-        record_game(settings["username"], settings["game_name"])
         jobs.set_stage(job_id, "playtesting")
         report = run_playtest(
             playtest_id=job_id,
@@ -245,6 +257,7 @@ def run_generation_job(job_id, text, uploads, settings):
             questions,
             playtest_id=report["playtest_id"],
             playtest_status=report["status"],
+            game_id=save_if_passed(settings, questions, report),
         )
     except Exception as error:  # never leave the page spinning forever
         print(f"Generation job {job_id} crashed: {error!r}")
@@ -278,7 +291,7 @@ async def generate_game(request: Request):
     if error:
         return error_response(error, 502, jobs.suggestion_for(error))
 
-    record_game(teacher["email"], settings["game_name"])
+    settings["teacher_id"] = teacher["id"]
     playtest_id = uuid4().hex
     report = run_playtest(
         playtest_id=playtest_id,
@@ -291,6 +304,7 @@ async def generate_game(request: Request):
         "questions": questions,
         "playtest_id": report["playtest_id"],
         "playtest_status": report["status"],
+        "game_id": save_if_passed(settings, questions, report),
     }
 
 

@@ -1,30 +1,40 @@
-/* Started from the Vite React template's stylesheet; blue/white theme written from scratch. */
-/* Blue-and-white theme: blue text on white, flipped to white on blue for
-   the navbar and buttons. */
+/* Started from the Vite React template's stylesheet; theme written from scratch. */
+/* "Deep Ocean & Teal" on white: navy text, a navy navbar, teal buttons.
+   Teal is too light for text on white, so it's only used behind navy text
+   (buttons) and for decoration; links use steel blue. */
 
 :root {
-  --blue: #4682b4;
-  --blue-dark: #2f5f8a; /* body text: #4682b4 is too light for small text */
-  --blue-light: #eaf2f8;
+  /* The palette */
+  --navy: #0b132b; /* midnight navy */
+  --slate: #1c2541; /* dark slate */
+  --steel: #3a506b; /* steel blue */
+  --teal: #5bc0be; /* bright teal */
+  --teal-dark: #45a9a7; /* teal buttons on hover */
+  --teal-light: #e6f5f5; /* soft teal tint behind things */
   --white: #fff;
 
-  --text: var(--blue-dark);
-  --text-h: var(--blue);
+  /* What each colour is for. Use these in the rest of the CSS. */
+  --text: var(--navy);
+  --text-h: var(--slate); /* headings */
+  --text-muted: #5f6f84; /* still readable on white */
+  --link: var(--steel);
   --bg: var(--white);
-  --border: #c9dbea;
-  --code-bg: var(--blue-light);
-  --accent: var(--blue);
-  --accent-bg: rgba(70, 130, 180, 0.1);
-  --accent-border: rgba(70, 130, 180, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --border: #cdd6e0;
+  --tint: var(--teal-light); /* hover and highlight backgrounds */
+  --focus: var(--steel); /* keyboard focus outlines and field borders */
+  --accent: var(--teal); /* buttons */
+  --accent-hover: var(--teal-dark);
+  --on-accent: var(--navy); /* text on teal */
+  --code-bg: var(--tint);
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  /* Space between buttons that sit side by side, everywhere on the site. */
+  --button-gap: 12px;
+
+  font: 18px/150% var(--sans);
   color-scheme: light;
   color: var(--text);
   background: var(--bg);
@@ -38,12 +48,10 @@
   }
 }
 
+/* The site fills the whole window; each page centres its own content. */
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
+  width: 100%;
   text-align: center;
-  border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -54,17 +62,22 @@ body {
   margin: 0;
 }
 
+/* Space between page content and the window edges. */
+main {
+  padding: 0 24px 32px;
+}
+
 h1,
 h2 {
   font-family: var(--heading);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-h);
 }
 
 h1 {
   font-size: 56px;
   line-height: 1.1;
-  letter-spacing: -1.68px;
+  letter-spacing: -1px;
   margin: 32px 0;
   @media (max-width: 1024px) {
     font-size: 36px;
@@ -96,27 +109,27 @@ code {
 }
 
 a {
-  color: var(--blue);
+  color: var(--link);
 }
 
-/* Inverted: white on blue. Bold so white-on-#4682b4 stays readable. */
+/* Teal buttons with navy text. */
 button {
   font: inherit;
   font-weight: 600;
-  color: var(--white);
-  background: var(--blue);
-  border: 2px solid var(--blue);
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 2px solid var(--accent);
   border-radius: 6px;
   padding: 8px 16px;
   cursor: pointer;
 }
 button:hover {
-  background: var(--blue-dark);
-  border-color: var(--blue-dark);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--blue-dark);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -125,7 +138,7 @@ nav {
   align-items: center;
   gap: 16px;
   padding: 12px 24px;
-  background: var(--blue);
+  background: var(--navy);
 }
 nav a {
   color: var(--white);
@@ -139,25 +152,20 @@ nav a:hover {
 nav a:first-child {
   margin-right: auto;
 }
-nav button {
-  background: var(--white);
-  color: var(--blue);
-  border-color: var(--white);
-}
-nav button:hover {
-  background: var(--blue-light);
-  border-color: var(--blue-light);
+nav a:hover,
+nav a:focus-visible {
+  color: var(--teal);
 }
 nav a:focus-visible,
 nav button:focus-visible {
-  outline-color: var(--white);
+  outline-color: var(--teal);
 }
 
 input,
 select,
 textarea {
   font: inherit;
-  color: var(--blue-dark);
+  color: var(--text);
   background: var(--white);
   border: 2px solid var(--border);
   border-radius: 6px;
@@ -167,8 +175,49 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  border-color: var(--blue);
+  border-color: var(--focus);
 }
+/* A row of buttons (or button-style links), evenly spaced and centred.
+   Wraps onto a second line on narrow screens. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--button-gap);
+}
+
+/* Links that are really actions ("Create New Game", "Get Started") look
+   like buttons. Still links, so open-in-new-tab keeps working. */
+a.button-link {
+  display: inline-block;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 16px;
+  text-decoration: none;
+}
+a.button-link:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+/* Less important actions: outlined, on white. */
+a.button-link.secondary {
+  color: var(--steel);
+  background: var(--white);
+  border-color: var(--border);
+}
+a.button-link.secondary:hover {
+  background: var(--tint);
+  border-color: var(--steel);
+}
+a.button-link.large {
+  font-size: 22px;
+  padding: 12px 32px;
+}
+
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;

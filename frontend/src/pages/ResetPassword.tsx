@@ -36,7 +36,9 @@ function ResetPassword() {
         <h1>Password reset</h1>
         <p role="status">{doneMessage}</p>
         <p>
-          <Link to="/login">Log in</Link>
+          <Link to="/login" className="button-link">
+            Log in
+          </Link>
         </p>
       </div>
     )

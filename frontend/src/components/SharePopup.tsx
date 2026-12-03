@@ -13,8 +13,10 @@ function SharePopup({ gameId, onClose }: SharePopupProps) {
   return (
     <div role="dialog" aria-label="Share game">
       <p>{link}</p>
-      <Button onClick={() => navigator.clipboard.writeText(link)}>Copy</Button>
-      <Button onClick={onClose}>Close</Button>
+      <div className="button-row">
+        <Button onClick={() => navigator.clipboard.writeText(link)}>Copy</Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
     </div>
   )
 }

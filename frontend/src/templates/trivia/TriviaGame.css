@@ -32,7 +32,7 @@
   margin-bottom: 8px;
   font-size: 40px;
   font-weight: 700;
-  color: var(--blue);
+  color: var(--text-h);
 }
 
 .trivia .trivia-big-button {
@@ -52,7 +52,7 @@
   width: 100%;
   height: 12px;
   margin: 8px 0 24px;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 .trivia .trivia-question {
   margin: 0 0 24px;
@@ -68,14 +68,14 @@
   padding: 18px 20px;
   font-size: 24px;
   text-align: left;
-  color: var(--blue-dark);
-  background: var(--white);
+  color: var(--text);
+  background: var(--surface);
   border: 3px solid var(--border);
   border-radius: 12px;
 }
 .trivia .trivia-choice:hover:not(:disabled) {
-  background: var(--blue-light);
-  border-color: var(--blue);
+  background: var(--tint);
+  border-color: var(--accent);
 }
 .trivia .trivia-choice:disabled {
   opacity: 1;
@@ -139,5 +139,5 @@
 }
 .trivia .trivia-review-question {
   font-weight: 600;
-  color: var(--blue-dark);
+  color: var(--text);
 }

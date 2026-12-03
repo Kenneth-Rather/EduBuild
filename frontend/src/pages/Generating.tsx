@@ -14,7 +14,9 @@ function Generating() {
     return (
       <>
         <h1>No game in progress</h1>
-        <Link to="/create">Create a game</Link>
+        <Link to="/create" className="button-link">
+          Create a game
+        </Link>
       </>
     );
   }
@@ -38,7 +40,9 @@ function Generating() {
         </div>
         <div className="generating-actions">
           <Button onClick={retry}>Try again</Button>
-          <Link to="/create">Back to Create Game</Link>
+          <Link to="/create" className="button-link secondary">
+            Back to Create Game
+          </Link>
         </div>
       </div>
     );

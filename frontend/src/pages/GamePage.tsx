@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import Button from '../components/Button'
-import GamePlayer from '../components/GamePlayer'
+import GameStage from '../components/GameStage'
 import QuestionEditor from '../components/QuestionEditor'
 import SharePopup from '../components/SharePopup'
 import { LEAVE_MESSAGE, useLeaveWarning } from '../game/useLeaveWarning'
@@ -16,7 +16,7 @@ function GamePage() {
   const [sharing, setSharing] = useState(false)
   // True while the Edit tab has changes that aren't saved yet.
   const [unsaved, setUnsaved] = useState(false)
-  // Changes after each save, so the Play tab starts a fresh game.
+  // Changes after each save, so the Preview tab starts a fresh game.
   const [playRound, setPlayRound] = useState(0)
   const { game, updateQuestions } = useCurrentGame()
 
@@ -41,14 +41,19 @@ function GamePage() {
           onClick={() => okToLeave() && setTab('play')}
           aria-selected={tab === 'play'}
         >
-          Play
+          Preview
         </Button>
         <Button onClick={() => setTab('edit')} aria-selected={tab === 'edit'}>
           Edit
         </Button>
       </div>
       {tab === 'play' ? (
-        <GamePlayer key={playRound} gameId={id} />
+        <>
+          <p className="hint preview-note">
+            Student view: this is exactly what students will see.
+          </p>
+          <GameStage key={playRound} gameId={id} />
+        </>
       ) : questions && game ? (
         <QuestionEditor
           questions={questions}

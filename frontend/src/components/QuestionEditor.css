@@ -39,7 +39,7 @@
   padding: 14px 16px;
   border: 2px solid var(--border);
   border-radius: 10px;
-  background: var(--white);
+  background: var(--surface);
 }
 .editor-card:focus {
   outline: 3px solid var(--focus);
@@ -75,7 +75,7 @@
   border: 2px solid var(--border);
   border-radius: 8px;
   color: var(--text);
-  background: var(--white);
+  background: var(--surface);
 }
 .question-editor textarea {
   resize: vertical;
@@ -162,15 +162,15 @@
   display: flex;
   gap: var(--button-gap);
   padding: 10px 0;
-  background: var(--white);
+  background: var(--bg);
   border-top: 2px solid var(--border);
 }
 
 .question-editor button.editor-secondary,
 .question-editor button.editor-remove,
 .question-editor button.editor-delete {
-  color: var(--steel);
-  background: var(--white);
+  color: var(--link);
+  background: var(--surface);
   border-color: var(--border);
 }
 .question-editor button.editor-delete {

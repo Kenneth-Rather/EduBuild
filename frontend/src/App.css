@@ -75,14 +75,22 @@
 }
 /* The tab you're not on is outlined, so the current one stands out. */
 .game-tabs button[aria-selected='false'] {
-  color: var(--steel);
-  background: var(--white);
+  color: var(--link);
+  background: var(--surface);
   border-color: var(--border);
 }
 .game-tabs button[aria-selected='false']:hover {
   background: var(--tint);
-  border-color: var(--steel);
+  border-color: var(--link);
 }
+.play-page {
+  padding: 16px 24px 32px;
+}
+
+.preview-note {
+  margin: 0 0 8px;
+}
+
 .game-actions {
   margin-top: 24px;
 }
@@ -166,17 +174,17 @@
   font-weight: 600;
 }
 
-/* Uppy's Dashboard uses its own blue; swap in ours. Steel, not teal: Uppy
-   uses this colour for link text too. */
+/* Uppy's Dashboard uses its own blue; swap in ours. A muted green, dark
+   enough for Uppy's link text ("browse files") to stay readable. */
 .lesson-upload {
-  --uppy-color-primary: var(--steel);
-  --uppy-color-primary-hover: var(--slate);
+  --uppy-color-primary: var(--sage-muted);
+  --uppy-color-primary-hover: var(--forest);
   --uppy-font-family: var(--sans);
 }
 .lesson-upload .uppy-Dashboard-inner {
   border: 2px dashed var(--border);
   border-radius: 8px;
-  background: var(--tint);
+  background: var(--sage-soft);
 }
 .lesson-upload [data-uppy-drag-drop-supported='true'] .uppy-Dashboard-AddFiles {
   border: none;
@@ -192,7 +200,7 @@
 .lesson-upload .uppy-DashboardContent-back,
 .lesson-upload .uppy-DashboardContent-addMore,
 .lesson-upload .uppy-Dashboard-Item-reSelect {
-  color: var(--link);
+  color: var(--sage-muted);
   font-weight: 600;
 }
 .lesson-upload .uppy-Dashboard-browse:hover,

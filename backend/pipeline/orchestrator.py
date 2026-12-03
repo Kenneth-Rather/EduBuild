@@ -13,6 +13,7 @@ Building and play-testing the game with AI (P3 Fig 5.3) come in CS 426.
 """
 
 import json
+import re
 
 from pipeline import llm
 from pipeline.prompts import (
@@ -57,6 +58,7 @@ def run_pipeline(
         "step": QUEUED,       # the step we are on right now
         "history": [QUEUED],  # every step this run went through, in order
         "questions": [],
+        "flags": [],          # questions the verifier flagged, and what was done (FR-8)
         "error": None,
     }
 
@@ -86,22 +88,132 @@ def run_pipeline(
     if not questions or not all(is_good_question(q) for q in questions):
         return fail(run, "The writer AI's questions were missing parts.")
 
-    # Step 3: the verifier AI checks each question against the lesson.
-    # Only questions it says are supported by the lesson are kept.
+    # Step 3: the verifier AI checks each question against the lesson (FR-8).
+    # Supported questions are kept. For the others it writes a fix, which is
+    # checked again before it's kept. Questions it can't fix are removed.
     move_to(run, CHECKING)
-    numbered = "\n".join(f"{n}. {json.dumps(q)}" for n, q in enumerate(questions, start=1))
-    prompt = VERIFIER_PROMPT.format(lesson=lesson_text, questions=numbered)
     try:
-        results = json.loads(llm.ask("verifier", prompt))["results"]
-        supported = {r["question_number"] for r in results if r["supported"]}
+        run["questions"], run["flags"] = check_questions(lesson_text, questions)
     except (ValueError, KeyError, TypeError):
         return fail(run, "The verifier AI's answer was not in the right format.")
-    run["questions"] = [q for n, q in enumerate(questions, start=1) if n in supported]
     if not run["questions"]:
         return fail(run, "None of the questions matched the lesson.")
 
     move_to(run, DONE)
     return run
+
+
+# ---- Step 3: checking questions against the lesson (FR-8) ----
+
+FIXED = "fixed"
+REMOVED = "removed"
+DEFAULT_REASON = "The lesson doesn't support this question."
+
+
+def check_questions(lesson_text, questions):
+    """Have the verifier AI check every question. Returns (questions to keep, flags).
+
+    Questions keep their order; a fixed question takes the place of the one it
+    fixes and is marked "ai_fixed" so the teacher can check it. Each flag says
+    which question was flagged, why, and whether it was fixed or removed.
+
+    Raises ValueError, KeyError or TypeError if the verifier's first answer
+    isn't in the right format.
+    """
+    results = ask_verifier(lesson_text, questions)
+
+    # Questions the verifier flagged: their reason and a usable fix (or None).
+    flagged = {}
+    for n, q in enumerate(questions, start=1):
+        result = results.get(n, {})
+        if result.get("supported") is True:
+            continue
+        reason = str(result.get("reason") or "").strip() or DEFAULT_REASON
+        flagged[n] = (reason, usable_fix(lesson_text, q, result.get("fixed_question")))
+
+    # Check the fixes once more. Fixes suggested in this second check are ignored,
+    # so this can't go around forever.
+    fixes = {n: fix for n, (_, fix) in flagged.items() if fix is not None}
+    confirmed = set()
+    if fixes:
+        numbers = list(fixes)
+        try:
+            recheck = ask_verifier(lesson_text, [fixes[n] for n in numbers])
+        except (ValueError, KeyError, TypeError):
+            recheck = {}  # can't confirm the fixes, so they're removed below
+        confirmed = {
+            n for i, n in enumerate(numbers, start=1)
+            if recheck.get(i, {}).get("supported") is True
+        }
+
+    kept, flags = [], []
+    for n, q in enumerate(questions, start=1):
+        if n not in flagged:
+            kept.append(q)
+            continue
+        reason, fix = flagged[n]
+        if n in confirmed:
+            kept.append({**fix, "ai_fixed": True, "ai_fix_reason": reason})
+        action = FIXED if n in confirmed else REMOVED
+        flags.append({"question_number": n, "question": q.get("question", ""),
+                      "reason": reason, "action": action})
+    return kept, flags
+
+
+def ask_verifier(lesson_text, questions):
+    """Send the questions to the verifier AI. Returns {question number: its result}.
+
+    A question whose "source" isn't in the lesson gets a note, so the
+    verifier looks at it closely.
+    """
+    lines = []
+    for n, q in enumerate(questions, start=1):
+        line = f"{n}. {json.dumps(q)}"
+        if not source_in_lesson(q.get("source"), lesson_text):
+            line += "\n   NOTE: this source was not found in the lesson."
+        lines.append(line)
+    prompt = VERIFIER_PROMPT.format(lesson=lesson_text, questions="\n".join(lines))
+    results = json.loads(llm.ask("verifier", prompt))["results"]
+    if not isinstance(results, list):
+        raise TypeError("results is not a list")
+    by_number = {}
+    for r in results:
+        r["supported"]  # every result must say whether it's supported (KeyError if not)
+        by_number[int(r["question_number"])] = r
+    return by_number
+
+
+def usable_fix(lesson_text, original, fix):
+    """The verifier's fix, tidied, if it can be used. Otherwise None.
+
+    A fix must be a whole question of the same type as the one it replaces
+    (so young grades still get no typed questions), and its source must
+    really be in the lesson.
+    """
+    if not isinstance(fix, dict):
+        return None
+    fix = tidy_question({k: v for k, v in fix.items() if k not in ("ai_fixed", "ai_fix_reason")})
+    if fix["type"] != original.get("type", "multiple_choice"):
+        return None
+    if not is_good_question(fix) or not source_in_lesson(fix["source"], lesson_text):
+        return None
+    return fix
+
+
+def source_in_lesson(source, lesson_text):
+    """True if the source sentence appears in the lesson.
+
+    Ignores capitals, punctuation and spacing, which the AI (and text read
+    from PDFs) often changes.
+    """
+    if not isinstance(source, str):
+        return False
+    words = _just_words(source)
+    return bool(words) and f" {words} " in f" {_just_words(lesson_text)} "
+
+
+def _just_words(text):
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def writer_prompt(genre, lesson_text, grade, difficulty, num_questions):

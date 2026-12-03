@@ -30,6 +30,7 @@ function GamePlayer({ game }: { game: SavedGame }) {
           title={title}
           data={{ questions: game.questions }}
           difficulty={difficulty}
+          grade={game.grade}
         />
       </Suspense>
     );

@@ -1,7 +1,13 @@
 // From scratch: Monster Battle — survive 5 waves of monsters by answering questions.
 // The arena (Phaser) draws and moves things; this component runs the rules.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import type { GameQuestion, GeneratedGame } from "../../types/questions";
 import Arena from "./arena/Arena";
 import { ArenaBridge, type ArenaEvent, type MonsterSpec } from "./bridge";
@@ -10,6 +16,7 @@ import { QuestionDeck } from "./questionDeck";
 import {
   type ChestReward,
   CRITICAL_MS,
+  DASH_CHARGES,
   DIFFICULTY,
   FREEZE_EVERY,
   FREEZE_MS,
@@ -17,8 +24,11 @@ import {
   HEAL_EVERY,
   MAX_HP,
   MONSTERS,
+  questionSeconds,
+  SHIELD_CHANCE,
   WAVES,
   type Difficulty,
+  type FightMode,
   type MonsterKind,
 } from "./rules";
 import { THEME } from "./themePack";
@@ -28,22 +38,32 @@ interface BattleGameProps {
   title: string;
   data: GeneratedGame;
   difficulty: Difficulty;
+  grade?: string; // younger grades get more time per question
 }
 
 type Phase = "start" | "playing" | "won" | "lost";
 
-// The fight with the monster that reached the hero.
+// An open question: a monster striking (dodge) or the hero attacking one.
 interface Fight {
   kind: MonsterKind;
+  mode: FightMode;
   question: GameQuestion;
   startedAt: number;
+  seconds: number; // time limit for this question
   result?: AnswerResult;
 }
 
 const LAST_WAVE = WAVES.length - 1;
-const BANNER_MS = 1500;
 
-function BattleGame({ title, data, difficulty }: BattleGameProps) {
+// Space on a focused Attack/Dash button already attacked (see the key
+// handler), so it mustn't click the button as well.
+const noSpaceClick = (event: ReactKeyboardEvent) => {
+  if (event.key === " ") event.preventDefault();
+};
+const BANNER_MS = 1500;
+const HINT_MS = 1800;
+
+function BattleGame({ title, data, difficulty, grade = "" }: BattleGameProps) {
   const settings = DIFFICULTY[difficulty];
   const [phase, setPhase] = useState<Phase>("start");
   const [bridge, setBridge] = useState<ArenaBridge | null>(null);
@@ -59,17 +79,33 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
     null,
   );
   const [artLoaded, setArtLoaded] = useState(true);
+  const [premiumArt, setPremiumArt] = useState(true);
+  // The hero's wait before attacking again, shown on the Attack button.
+  const [cooldown, setCooldown] = useState<{ ms: number; id: number } | null>(
+    null,
+  );
+  const [hint, setHint] = useState<{ text: string; id: number } | null>(null);
+  const [dashes, setDashes] = useState(DASH_CHARGES);
+  const [hasShield, setHasShield] = useState(false);
 
   // The arena's events arrive outside React's render, so they read these.
   const deck = useRef<QuestionDeck | null>(null);
   const waveRef = useRef(0);
   const hpRef = useRef(MAX_HP);
   const streakRef = useRef(0);
+  const shieldRef = useRef(false);
   const nextMonsterId = useRef(0);
   const nextBannerId = useRef(0);
   const nextChestId = useRef(0);
+  const nextCooldownId = useRef(0);
   // Chests earned by the last answer, dropped when the student closes it.
   const pendingChests = useRef<ChestReward[]>([]);
+
+  const showHint = useCallback((text: string, ms = HINT_MS) => {
+    const id = nextBannerId.current++;
+    setHint({ text, id });
+    setTimeout(() => setHint((h) => (h?.id === id ? null : h)), ms);
+  }, []);
 
   const showBanner = useCallback((text: string) => {
     const id = nextBannerId.current++;
@@ -82,6 +118,7 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
     waveRef.current = 0;
     hpRef.current = MAX_HP;
     streakRef.current = 0;
+    shieldRef.current = false;
     pendingChests.current = [];
     setHp(MAX_HP);
     setWave(0);
@@ -91,6 +128,10 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
     setAnsweredCount(0);
     setMissed([]);
     setFight(null);
+    setCooldown(null);
+    setHint(null);
+    setDashes(DASH_CHARGES);
+    setHasShield(false);
     setBridge(new ArenaBridge()); // a fresh arena every game
     setPhase("playing");
   }
@@ -111,20 +152,59 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
     return bridge.onEvent((event: ArenaEvent) => {
       if (event.type === "ready") {
         setArtLoaded(event.artLoaded);
+        setPremiumArt(event.premiumArt);
         showBanner(`Wave 1 of ${WAVES.length}`);
         spawn(0);
       } else if (event.type === "engage") {
+        const question = deck.current!.next();
+        setHint(null);
         setFight({
           kind: event.kind,
-          question: deck.current!.next(),
+          mode: event.mode,
+          question,
           startedAt: performance.now(),
+          // Less time each wave; see questionSeconds in rules.ts.
+          seconds: questionSeconds(question, waveRef.current, grade, difficulty),
         });
+      } else if (event.type === "noTarget") {
+        showHint("Walk up to a monster and face it to attack.");
+      } else if (event.type === "shieldBroken") {
+        shieldRef.current = false;
+        setHasShield(false);
+        showBanner("Your shield blocked the hit!");
+      } else if (event.type === "parried") {
+        showBanner("Parry! Free attack!");
+      } else if (event.type === "dashes") {
+        setDashes(event.charges);
+      } else if (event.type === "heroCooldown") {
+        const id = nextCooldownId.current++;
+        setCooldown({ ms: event.ms, id });
+        setTimeout(
+          () => setCooldown((c) => (c?.id === id ? null : c)),
+          event.ms,
+        );
       } else if (event.type === "chestOpened") {
-        if (event.reward === "heal") {
-          hpRef.current = Math.min(MAX_HP, hpRef.current + HEAL_AMOUNT);
-          setHp(hpRef.current);
-          bridge.send({ type: "heal" });
-          showBanner(`Chest: +${HEAL_AMOUNT} HP!`);
+        if (event.reward === "treasure") {
+          // A surprise: a shield, or HP. Never a second shield; never HP that
+          // would be wasted on a full bar.
+          const shield =
+            !shieldRef.current &&
+            (hpRef.current >= MAX_HP || Math.random() < SHIELD_CHANCE);
+          if (shield) {
+            shieldRef.current = true;
+            setHasShield(true);
+            bridge.send({ type: "shield" });
+            showBanner("Chest: a shield! It blocks the next hit.");
+            showHint(
+              "Tip: press Space (or Attack) when a monster's ! turns gold to parry.",
+              6000,
+            );
+          } else {
+            hpRef.current = Math.min(MAX_HP, hpRef.current + HEAL_AMOUNT);
+            setHp(hpRef.current);
+            bridge.send({ type: "heal" });
+            showBanner(`Chest: +${HEAL_AMOUNT} HP!`);
+          }
         } else {
           bridge.send({ type: "freeze", ms: FREEZE_MS });
           showBanner("Chest: monsters frozen!");
@@ -147,14 +227,24 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
         setTimeout(() => spawn(next), BANNER_MS);
       }
     });
-  }, [bridge, settings.speedMultiplier, showBanner]);
+  }, [
+    bridge,
+    settings.speedMultiplier,
+    showBanner,
+    showHint,
+    grade,
+    difficulty,
+  ]);
 
   const answer = useCallback(
-    (correct: boolean) => {
+    (correct: boolean, timedOut = false) => {
       if (!bridge || !fight || fight.result) return;
+      // Only attacks can be critical hits.
       const critical =
-        correct && performance.now() - fight.startedAt < CRITICAL_MS;
-      setFight({ ...fight, result: { correct, critical } });
+        correct &&
+        fight.mode === "attack" &&
+        performance.now() - fight.startedAt < CRITICAL_MS;
+      setFight({ ...fight, result: { correct, critical, timedOut } });
       bridge.send({ type: "resolve", correct, critical });
       setAnsweredCount((n) => n + 1);
 
@@ -164,7 +254,8 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
         streakRef.current = newStreak;
         setStreak(newStreak);
         setBestStreak((best) => Math.max(best, newStreak));
-        if (newStreak % HEAL_EVERY === 0) pendingChests.current.push("heal");
+        if (newStreak % HEAL_EVERY === 0)
+          pendingChests.current.push("treasure");
         if (newStreak % FREEZE_EVERY === 0)
           pendingChests.current.push("freeze");
       } else {
@@ -174,9 +265,12 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
         setMissed((list) =>
           list.includes(fight.question) ? list : [...list, fight.question],
         );
-        const damage = MONSTERS[fight.kind].damage + settings.extraDamage;
-        hpRef.current = Math.max(0, hpRef.current - damage);
-        setHp(hpRef.current);
+        // A failed dodge hurts; a missed attack only costs time.
+        if (fight.mode === "dodge") {
+          const damage = MONSTERS[fight.kind].damage + settings.extraDamage;
+          hpRef.current = Math.max(0, hpRef.current - damage);
+          setHp(hpRef.current);
+        }
       }
     },
     [bridge, fight, settings.extraDamage],
@@ -200,10 +294,34 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
       showBanner(
         chests.includes("freeze")
           ? `${streakRef.current} in a row! Grab the blue chest to freeze them!`
-          : `${streakRef.current} in a row! Grab the chest for +${HEAL_AMOUNT} HP!`,
+          : `${streakRef.current} in a row! Grab the chest: HP or a shield!`,
       );
     }
   }, [bridge, fight, showBanner]);
+
+  // Space attacks and Shift dashes (not while typing, or when a focused
+  // button would take the key).
+  useEffect(() => {
+    if (phase !== "playing" || !bridge || fight) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.repeat) return;
+      const action =
+        event.key === " " ? "attack" : event.key === "Shift" ? "dash" : null;
+      if (!action) return;
+      const target = event.target;
+      if (target instanceof Element) {
+        if (target.closest("input, textarea, select")) return;
+        // Other buttons (e.g. Start) keep their own Space; the Attack and
+        // Dash buttons don't, so the keys work the same after clicking them.
+        const button = target.closest("button");
+        if (button && !button.matches(".battle-attack, .battle-dash")) return;
+      }
+      event.preventDefault(); // Space would scroll the page
+      bridge!.send({ type: action });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, bridge, fight]);
 
   if (phase === "start") {
     return (
@@ -214,16 +332,39 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
           <li>
             Move with the arrow keys or WASD, or tap where you want to walk.
           </li>
-          <li>When a monster reaches you, answer its question to strike it.</li>
           <li>
-            Wrong answers cost HP. Survive {WAVES.length} waves and beat the
-            boss!
+            A monster flashes red with a <strong>!</strong> before it strikes.
+            Walk away in time, or answer its question to dodge. Wrong answers
+            cost HP.
           </li>
           <li>
-            {HEAL_EVERY} right in a row drops a chest that heals you;{" "}
-            {FREEZE_EVERY} in a row drops a blue chest that freezes the
+            To attack, walk up to a monster and face it (a gold ring shows
+            which one), then press <strong>Space</strong>, the{" "}
+            <strong>Attack</strong> button, or tap the monster. Answer right to
+            hit it. Defeat every monster to clear the wave.
+          </li>
+          <li>
+            A shield blocks the next hit for you. Press Attack just as a
+            monster&apos;s <strong>!</strong> turns gold to parry instead: you
+            keep the shield and get a free attack.
+          </li>
+          <li>
+            Press <strong>Shift</strong> or the <strong>Dash</strong> button to
+            dash out of the way: monsters can't hit you mid-dash. You have{" "}
+            {DASH_CHARGES} dashes, and they come back over time.
+          </li>
+          <li>
+            Everything freezes while you answer, but watch the timer: running
+            out of time counts as wrong, and the timer gets shorter each wave.
+          </li>
+          <li>
+            Survive {WAVES.length} waves and beat the boss!
+          </li>
+          <li>
+            {HEAL_EVERY} right in a row drops a chest with +{HEAL_AMOUNT} HP or a
+            shield; {FREEZE_EVERY} in a row drops a blue chest that freezes the
             monsters. Walk to a chest to open it before it vanishes! Fast
-            answers are critical hits.
+            right answers when you attack are critical hits.
           </li>
         </ul>
         <button
@@ -314,10 +455,27 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
         <span className="battle-streak" aria-label={`Streak: ${streak}`}>
           🔥 {streak}
         </span>
+        {hasShield && (
+          <span className="battle-shield" aria-label="Shield ready">
+            🛡
+          </span>
+        )}
+        <span
+          className="battle-dashes"
+          aria-label={`Dashes ready: ${dashes} of ${DASH_CHARGES}`}
+        >
+          💨
+          {Array.from({ length: DASH_CHARGES }, (_, i) => (
+            <span
+              key={i}
+              className={`battle-dash-pip ${i < dashes ? "is-ready" : ""}`}
+            />
+          ))}
+        </span>
       </div>
 
       <div className="battle-stage">
-        {bridge && <Arena bridge={bridge} pace={settings.pace} />}
+        {bridge && <Arena bridge={bridge} windupMs={settings.windupMs} />}
         {banner && (
           <p key={banner.id} className="battle-banner" role="status">
             {banner.text}
@@ -325,14 +483,55 @@ function BattleGame({ title, data, difficulty }: BattleGameProps) {
         )}
         {fight && (
           <QuestionPanel
+            key={fight.startedAt}
             question={fight.question}
-            monsterName={MONSTERS[fight.kind].name}
+            mode={fight.mode}
+            seconds={fight.seconds}
+            monsterName={
+              premiumArt
+                ? MONSTERS[fight.kind].name
+                : (MONSTERS[fight.kind].freeArtName ?? MONSTERS[fight.kind].name)
+            }
             result={fight.result}
             continueLabel={hp > 0 ? "Keep fighting" : "See results"}
             onAnswer={answer}
             onContinue={closeFight}
           />
         )}
+      </div>
+
+      <div className="battle-controls">
+        <button
+          type="button"
+          className="battle-attack"
+          disabled={!!fight || !!cooldown}
+          onKeyUp={noSpaceClick}
+          onClick={() => bridge?.send({ type: "attack" })}
+        >
+          {cooldown && (
+            <span
+              key={cooldown.id}
+              className="battle-attack-cooldown"
+              style={{ animationDuration: `${cooldown.ms}ms` }}
+              aria-hidden="true"
+            />
+          )}
+          <span className="battle-attack-label">⚔ Attack</span>
+          <kbd>Space</kbd>
+        </button>
+        <button
+          type="button"
+          className="battle-dash"
+          disabled={!!fight || dashes === 0}
+          onKeyUp={noSpaceClick}
+          onClick={() => bridge?.send({ type: "dash" })}
+        >
+          <span>💨 Dash</span>
+          <kbd>Shift</kbd>
+        </button>
+        <p className="battle-hint" role="status">
+          {hint?.text}
+        </p>
       </div>
 
       {!artLoaded && (

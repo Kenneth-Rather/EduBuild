@@ -11,8 +11,10 @@ from pipeline.orchestrator import GENRES, MONSTER_BATTLE, TRIVIA, run_pipeline  
 NUM_QUESTIONS = 5
 MIN_QUESTIONS = 1
 MAX_QUESTIONS = 20
-# Monster Battle has 5 waves of monsters, so it always asks for this many.
-BATTLE_NUM_QUESTIONS = 20
+# Monster Battle always asks for this many: players answer a question for every
+# dodge and every attack across 5 waves, so fewer questions would repeat a lot.
+# Not limited by MAX_QUESTIONS, which is the most a teacher can pick for trivia.
+BATTLE_NUM_QUESTIONS = 30
 
 
 def generate_trivia_questions(

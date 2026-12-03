@@ -50,8 +50,8 @@ button.game-stage-full:hover {
   zoom: 1.4;
 }
 
-/* Monster Battle: as big as fits on screen. The arena is 16:9, and the bar
-   above it plus the HUD take about 130px. */
+/* Monster Battle: as big as fits on screen. The arena is 16:9; the bar above
+   it, the HUD and the Attack button take about 200px. */
 .game-stage.is-full .battle {
-  max-width: min(100%, calc((100vh - 130px) * 16 / 9));
+  max-width: min(100%, calc((100vh - 200px) * 16 / 9));
 }

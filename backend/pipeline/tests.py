@@ -6,7 +6,7 @@ from unittest.mock import patch
 from unittest import TestCase
 
 from pipeline import llm
-from pipeline.orchestrator import is_good_question, run_pipeline, tidy_question
+from pipeline.orchestrator import is_good_question, run_pipeline, source_in_lesson, tidy_question
 from pipeline.stages import (
     BUILDING,
     CHECKING,
@@ -84,6 +84,127 @@ class OrchestratorTests(TestCase):
             run = run_pipeline(LESSON)
         self.assertEqual(run["step"], DONE)
         self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"], [{
+            "question_number": 2,
+            "question": "What does water turn into when it boils?",
+            "reason": "The lesson doesn't support this question.",
+            "action": "removed",
+        }])
+
+
+class VerifierFixTests(TestCase):
+    """FR-8: the verifier fixes unsupported questions instead of only removing them."""
+
+    GOOD_FIX = {
+        "type": "multiple_choice",
+        "question": "What happens to very hot water?",
+        "choices": ["It freezes", "It boils"],
+        "answer": "It boils",
+        "source": "When water gets very hot, it boils and turns into steam.",
+    }
+
+    def run_with_verifier(self, *replies):
+        """Run the pipeline. The verifier gives these replies in order (dicts become JSON)."""
+        replies = list(replies)
+        prompts = []
+        real_ask = llm.ask
+
+        def fake_ask(role, prompt):
+            if role != "verifier":
+                return real_ask(role, prompt)
+            prompts.append(prompt)
+            reply = replies.pop(0)
+            return reply if isinstance(reply, str) else json.dumps(reply)
+
+        with patch("pipeline.orchestrator.llm.ask", side_effect=fake_ask):
+            run = run_pipeline(LESSON)
+        self.assertEqual(replies, [], "the verifier was asked fewer times than expected")
+        return run, prompts
+
+    def flag_q2(self, fix, reason="The answer is wrong."):
+        return {"results": [
+            {"question_number": 1, "supported": True},
+            {"question_number": 2, "supported": False, "reason": reason, "fixed_question": fix},
+        ]}
+
+    def test_good_fix_is_kept_in_place_and_marked(self):
+        run, prompts = self.run_with_verifier(
+            self.flag_q2(self.GOOD_FIX),
+            {"results": [{"question_number": 1, "supported": True}]},
+        )
+        self.assertEqual(run["step"], DONE)
+        self.assertEqual(len(run["questions"]), 2)
+        fixed = run["questions"][1]
+        self.assertEqual(fixed["question"], "What happens to very hot water?")
+        self.assertTrue(fixed["ai_fixed"])
+        self.assertEqual(fixed["ai_fix_reason"], "The answer is wrong.")
+        self.assertNotIn("ai_fixed", run["questions"][0])
+        self.assertEqual(run["flags"][0]["action"], "fixed")
+        # The second check only sees the fix.
+        self.assertIn("What happens to very hot water?", prompts[1])
+        self.assertNotIn("What does water turn into when it freezes?", prompts[1])
+
+    def test_fix_that_fails_its_second_check_is_removed(self):
+        run, _ = self.run_with_verifier(
+            self.flag_q2(self.GOOD_FIX),
+            {"results": [{"question_number": 1, "supported": False}]},
+        )
+        self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"][0]["action"], "removed")
+
+    def test_bad_second_check_reply_removes_the_fix_but_keeps_the_game(self):
+        run, _ = self.run_with_verifier(self.flag_q2(self.GOOD_FIX), "not json")
+        self.assertEqual(run["step"], DONE)
+        self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"][0]["action"], "removed")
+
+    def test_unusable_fixes_are_removed_without_a_second_check(self):
+        unusable = [
+            None,
+            {**self.GOOD_FIX, "source": "Water is made of hydrogen."},  # not in the lesson
+            {**self.GOOD_FIX, "type": "true_false"},                    # different type
+            {**self.GOOD_FIX, "answer": "It melts"},                    # answer not a choice
+            "rewrite it yourself",
+        ]
+        for fix in unusable:
+            with self.subTest(fix=fix):
+                run, prompts = self.run_with_verifier(self.flag_q2(fix))
+                self.assertEqual(len(prompts), 1)
+                self.assertEqual(len(run["questions"]), 1)
+                self.assertEqual(run["flags"][0]["action"], "removed")
+
+    def test_missing_result_counts_as_unsupported(self):
+        run, _ = self.run_with_verifier({"results": [{"question_number": "1", "supported": True}]})
+        self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"][0]["question_number"], 2)
+
+    def test_reply_without_supported_fails(self):
+        run, _ = self.run_with_verifier({"results": [{"question_number": 1}]})
+        self.assertEqual(run["step"], FAILED)
+        self.assertEqual(run["error"], "The verifier AI's answer was not in the right format.")
+
+    def test_made_up_source_gets_a_note_for_the_verifier(self):
+        made_up = {"question": "What color is ice?", "choices": ["Blue", "Red"],
+                   "answer": "Blue", "source": "Ice is always blue."}
+        writer = json.dumps({"questions": [made_up]})
+        prompts = []
+
+        def fake_ask(role, prompt):
+            prompts.append(prompt)
+            return writer if role == "writer" else json.dumps(
+                {"results": [{"question_number": 1, "supported": True}]})
+
+        with patch("pipeline.orchestrator.llm.ask", side_effect=fake_ask):
+            run_pipeline(LESSON)
+        self.assertIn("NOTE: this source was not found in the lesson", prompts[1])
+
+    def test_source_check_ignores_case_punctuation_and_spacing(self):
+        self.assertTrue(source_in_lesson("when water gets VERY cold,  it freezes into ice", LESSON))
+        self.assertTrue(source_in_lesson("it boils", LESSON))
+        self.assertFalse(source_in_lesson("it boil", LESSON))  # whole words only
+        self.assertFalse(source_in_lesson("Ice is blue.", LESSON))
+        self.assertFalse(source_in_lesson("", LESSON))
+        self.assertFalse(source_in_lesson(None, LESSON))
 
 
 class MonsterBattleTests(TestCase):

@@ -82,8 +82,11 @@ def set_pipeline_step(job_id, step):
         set_stage(job_id, PIPELINE_TO_STAGE[step])
 
 
-def finish(job_id, questions, playtest_id=None, playtest_status=None, game_id=None):
-    """game_id is None when the game wasn't saved (it failed its play-test)."""
+def finish(job_id, questions, playtest_id=None, playtest_status=None, game_id=None, checks=None):
+    """game_id is None when the game wasn't saved (it failed its play-test).
+
+    checks counts the questions the verifier AI fixed and removed (FR-8).
+    """
     _update(
         job_id,
         status="done",
@@ -91,6 +94,7 @@ def finish(job_id, questions, playtest_id=None, playtest_status=None, game_id=No
         playtest_id=playtest_id,
         playtest_status=playtest_status,
         game_id=game_id,
+        checks=checks or {"fixed": 0, "removed": 0},
     )
 
 

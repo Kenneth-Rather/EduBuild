@@ -9,6 +9,7 @@ import {
   type GenerationJob,
   type NewGame,
 } from "../api/games";
+import type { GameQuestion } from "../types/questions";
 import { CurrentGameContext, type CurrentGame } from "./currentGameContext";
 
 // How often to ask the backend which stage the game is on.
@@ -99,6 +100,13 @@ export function CurrentGameProvider({ children }: { children: ReactNode }) {
     startGeneration: (request: NewGame) => void run(request),
     retry: () => {
       if (game) void run(game.request);
+    },
+    updateQuestions: (questions: GameQuestion[]) => {
+      setGame((current) =>
+        current?.status === "done"
+          ? { ...current, data: { ...current.data, questions } }
+          : current,
+      );
     },
   };
 

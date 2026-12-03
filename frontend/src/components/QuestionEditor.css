@@ -1,0 +1,185 @@
+/* From scratch: the question editor on the Game page's Edit tab. */
+
+.question-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto 24px;
+  text-align: left;
+}
+
+.question-editor .hint {
+  margin: 0;
+}
+
+.editor-unsaved {
+  margin: 0;
+  padding: 8px 12px;
+  border: 2px solid #e0a800;
+  border-radius: 8px;
+  background: #fff6d6;
+  color: #6b4e00;
+}
+
+.editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.editor-card:focus {
+  outline: 3px solid var(--focus);
+}
+.editor-card.has-problems {
+  border-color: #b42318;
+}
+
+.editor-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.editor-card-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+}
+
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.question-editor textarea,
+.question-editor input[type="text"],
+.question-editor select {
+  font: inherit;
+  font-weight: 400;
+  padding: 6px 10px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+}
+.question-editor textarea {
+  resize: vertical;
+}
+.question-editor textarea:focus,
+.question-editor input[type="text"]:focus,
+.question-editor select:focus {
+  border-color: var(--focus);
+  outline: none;
+}
+
+.editor-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+}
+.editor-answers legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.editor-answers > button {
+  align-self: flex-start;
+}
+
+.editor-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.editor-choice input[type="text"] {
+  flex: 1;
+}
+.question-editor input[type="text"].is-correct {
+  border-color: #2e7d32;
+  background: #eef8ef;
+}
+.question-editor input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #2e7d32;
+}
+
+.editor-correct-tag {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2e7d32;
+}
+
+.editor-tf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-small {
+  margin: 4px 0 0;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+.editor-problems {
+  margin: 0;
+  padding: 8px 12px 8px 30px;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #b42318;
+  font-size: 16px;
+}
+
+.editor-add {
+  display: flex;
+  gap: var(--button-gap);
+  align-items: center;
+}
+
+/* Save bar stays in view while scrolling through a long list. */
+.editor-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: var(--button-gap);
+  padding: 10px 0;
+  background: var(--bg);
+  border-top: 2px solid var(--border);
+}
+
+.question-editor button.editor-secondary,
+.question-editor button.editor-remove,
+.question-editor button.editor-delete {
+  color: var(--link);
+  background: var(--surface);
+  border-color: var(--border);
+}
+.question-editor button.editor-delete {
+  color: #b42318;
+}
+.question-editor button.editor-remove {
+  padding: 4px 10px;
+}
+.question-editor button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

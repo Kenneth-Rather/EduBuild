@@ -48,7 +48,7 @@
   padding: 12px;
   border: 2px solid var(--border);
   border-radius: 6px;
-  background: var(--blue-light);
+  background: var(--tint);
 }
 .danger-zone fieldset {
   border-color: #f4c7c3;
@@ -68,6 +68,43 @@
 }
 .my-games h1 {
   margin-bottom: 0;
+}
+/* Game page: Play/Edit tabs above the game, actions below it. */
+.game-tabs {
+  margin-bottom: 20px;
+}
+/* The tab you're not on is outlined, so the current one stands out. */
+.game-tabs button[aria-selected='false'] {
+  color: var(--link);
+  background: var(--surface);
+  border-color: var(--border);
+}
+.game-tabs button[aria-selected='false']:hover {
+  background: var(--tint);
+  border-color: var(--link);
+}
+.play-page {
+  padding: 16px 24px 32px;
+}
+
+.preview-note {
+  margin: 0 0 8px;
+}
+
+.game-actions {
+  margin-top: 24px;
+}
+/* The share link and its buttons. */
+[aria-label='Share game'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--button-gap);
+  margin-top: 16px;
+}
+
+.landing-start {
+  margin-top: 28px;
 }
 .my-games ul {
   list-style: none;
@@ -114,7 +151,7 @@
 .page-form legend {
   padding: 0 8px;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--text-h);
 }
 .page-form label {
   display: flex;
@@ -137,22 +174,23 @@
   font-weight: 600;
 }
 
-/* Uppy's Dashboard uses its own blue; swap in ours. */
+/* Uppy's Dashboard uses its own blue; swap in ours. A muted green, dark
+   enough for Uppy's link text ("browse files") to stay readable. */
 .lesson-upload {
-  --uppy-color-primary: var(--blue);
-  --uppy-color-primary-hover: var(--blue-dark);
+  --uppy-color-primary: var(--sage-muted);
+  --uppy-color-primary-hover: var(--forest);
   --uppy-font-family: var(--sans);
 }
 .lesson-upload .uppy-Dashboard-inner {
   border: 2px dashed var(--border);
   border-radius: 8px;
-  background: var(--blue-light);
+  background: var(--sage-soft);
 }
 .lesson-upload [data-uppy-drag-drop-supported='true'] .uppy-Dashboard-AddFiles {
   border: none;
 }
 .lesson-upload .uppy-Dashboard-AddFiles-title {
-  color: var(--blue-dark);
+  color: var(--text);
 }
 .upload-note {
   margin-top: 4px;
@@ -162,35 +200,12 @@
 .lesson-upload .uppy-DashboardContent-back,
 .lesson-upload .uppy-DashboardContent-addMore,
 .lesson-upload .uppy-Dashboard-Item-reSelect {
-  color: var(--blue);
+  color: var(--sage-muted);
   font-weight: 600;
 }
 .lesson-upload .uppy-Dashboard-browse:hover,
 .lesson-upload .uppy-Dashboard-browse:focus {
-  border-bottom-color: var(--blue);
-}
-
-.edit-request {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  width: 100%;
-  max-width: 560px;
-  margin: 24px auto;
-  padding: 0 16px;
-  box-sizing: border-box;
-  text-align: left;
-}
-.edit-request label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  font-weight: 600;
-}
-.edit-request textarea {
-  resize: vertical;
+  border-bottom-color: var(--link);
 }
 
 /* Hidden on screen, still read by screen readers. */

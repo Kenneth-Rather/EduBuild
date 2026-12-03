@@ -2,7 +2,7 @@
 
 import { createContext } from 'react'
 import type { GenerationStage, NewGame } from '../api/games'
-import type { GeneratedGame } from '../types/questions'
+import type { GameQuestion, GeneratedGame } from '../types/questions'
 
 // The game being generated or played in this browser tab. Lives only in
 // memory until the backend has a database: refreshing the page loses it.
@@ -20,6 +20,8 @@ export type CurrentGameStore = {
   game: CurrentGame | null
   startGeneration: (request: NewGame) => void
   retry: () => void
+  // The teacher edited the questions (Edit tab). Only for a finished game.
+  updateQuestions: (questions: GameQuestion[]) => void
 }
 
 export const CurrentGameContext = createContext<CurrentGameStore | null>(null)

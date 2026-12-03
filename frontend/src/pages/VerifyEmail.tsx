@@ -46,7 +46,9 @@ function VerifyEmail() {
         <h1>Email verified</h1>
         <p role="status">{message}</p>
         <p>
-          <Link to="/login">Log in</Link>
+          <Link to="/login" className="button-link">
+            Log in
+          </Link>
         </p>
       </div>
     )

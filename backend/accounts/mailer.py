@@ -12,11 +12,12 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 logger = logging.getLogger("uvicorn.error")
 
-BLUE = "#4682b4"
-BLUE_DARK = "#2f5f8a"
-BLUE_LIGHT = "#eaf2f8"
-BORDER = "#c9dbea"
-FONT = "system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+GREEN = "#3d7a61"
+FOREST = "#2e4a3f"
+INK = "#1f2a25"
+SAGE_LIGHT = "#cbded3"
+SAGE_SOFT = "#eef4f0"
+FONT = "Poppins, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 
 def frontend_link(path, token):
@@ -34,7 +35,7 @@ def password_reset_link(token):
 
 def render_html(name, paragraphs, button_label, link, footnote):
     body = "".join(
-        f'<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{BLUE_DARK};">'
+        f'<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{INK};">'
         f"{escape(paragraph)}</p>"
         for paragraph in paragraphs
     )
@@ -42,22 +43,22 @@ def render_html(name, paragraphs, button_label, link, footnote):
     return f"""\
 <!DOCTYPE html>
 <html lang="en">
-<body style="margin:0;padding:0;background:{BLUE_LIGHT};font-family:{FONT};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{BLUE_LIGHT};padding:32px 16px;">
+<body style="margin:0;padding:0;background:{SAGE_SOFT};font-family:{FONT};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{SAGE_SOFT};padding:32px 16px;">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid {BORDER};border-radius:8px;overflow:hidden;">
-<tr><td style="background:{BLUE};padding:20px 32px;font-family:{FONT};font-size:26px;font-weight:600;color:#ffffff;letter-spacing:0.2px;">EduBuild</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid {SAGE_LIGHT};border-radius:8px;overflow:hidden;">
+<tr><td style="background:{SAGE_LIGHT};padding:20px 32px;font-family:{FONT};font-size:26px;font-weight:600;color:{INK};letter-spacing:0.2px;">EduBuild</td></tr>
 <tr><td style="padding:32px;font-family:{FONT};">
-<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{BLUE_DARK};">Hi {escape(name)},</p>
+<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:{INK};">Hi {escape(name)},</p>
 {body}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">
-<tr><td style="background:{BLUE};border-radius:6px;">
+<tr><td style="background:{GREEN};border-radius:6px;">
 <a href="{safe_link}" style="display:inline-block;padding:12px 24px;font-family:{FONT};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;">{escape(button_label)}</a>
 </td></tr>
 </table>
-<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:{BLUE_DARK};">If the button doesn't work, copy this link into your browser:</p>
-<p style="margin:0 0 24px;font-size:14px;line-height:1.5;word-break:break-all;"><a href="{safe_link}" style="color:{BLUE};">{escape(link)}</a></p>
-<p style="margin:0;font-size:14px;line-height:1.5;color:{BLUE_DARK};">{escape(footnote)}</p>
+<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:{INK};">If the button doesn't work, copy this link into your browser:</p>
+<p style="margin:0 0 24px;font-size:14px;line-height:1.5;word-break:break-all;"><a href="{safe_link}" style="color:{FOREST};">{escape(link)}</a></p>
+<p style="margin:0;font-size:14px;line-height:1.5;color:{INK};">{escape(footnote)}</p>
 </td></tr>
 </table>
 </td></tr>
@@ -104,8 +105,8 @@ def build_password_reset_email(to_address, name, link):
         ["We got a request to reset the password for your EduBuild account."],
         "Reset my password",
         link,
-        "The link expires in 1 hour. If you didn't ask to reset your password, "
-        "you can ignore this email and your password will stay the same.",
+        "The link expires in 1 hour. "
+        "If you didn't request to reset your password, you can ignore this email.",
     )
 
 

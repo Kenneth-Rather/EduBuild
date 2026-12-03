@@ -67,7 +67,7 @@ class GenerationJobTests(unittest.TestCase):
             release.wait(2)
             return QUESTIONS, None
 
-        with patch("games.routes.record_game") as record, patch(
+        with patch("games.store.save_game", return_value="game123") as save, patch(
             "games.routes.generate_trivia_questions", side_effect=slow_generate
         ), patch(
             "games.routes.run_playtest",
@@ -93,7 +93,12 @@ class GenerationJobTests(unittest.TestCase):
 
         self.assertEqual(job["playtest_status"], "PASS")
         self.assertEqual(job["playtest_id"], "test-playtest-id")
-        record.assert_called_once_with(TEACHER_EMAIL, "Bees")
+        self.assertEqual(job["game_id"], "game123")
+        teacher_id, settings, saved_questions = save.call_args.args
+        self.assertEqual(settings["username"], TEACHER_EMAIL)
+        self.assertEqual(settings["game_name"], "Bees")
+        self.assertEqual(saved_questions, QUESTIONS)
+        self.assertEqual(save.call_args.kwargs["playtest_id"], "test-playtest-id")
         playtest.assert_called_once()
 
     def test_ai_error_keeps_the_stage_and_gives_a_suggestion(self):
@@ -161,7 +166,10 @@ class GenerationJobTests(unittest.TestCase):
     def test_monster_battle_asks_for_twenty_questions(self):
         with patch(
             "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
-        ) as generate, patch("games.routes.record_game"):
+        ) as generate, patch("games.store.save_game"), patch(
+            "games.routes.run_playtest",
+            return_value={"playtest_id": "test-playtest-id", "status": "PASS"},
+        ):
             _, body = self.start(json={"text": "Bees make honey.", "genre": "Monster Battle"})
             self.wait_until_finished(body["job_id"])
 

@@ -11,11 +11,14 @@ from fastapi.responses import JSONResponse
 from accounts.routes import router as accounts_router
 from database import initialize_database
 from games.routes import router as games_router
+from games.library_routes import router as library_router
+from games.store import initialize_game_tables
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
+    initialize_game_tables()
     yield
 
 
@@ -29,6 +32,7 @@ app.add_middleware(
 )
 app.include_router(accounts_router, prefix="/api")
 app.include_router(games_router, prefix="/api")
+app.include_router(library_router, prefix="/api")
 
 
 @app.exception_handler(StarletteHTTPException)

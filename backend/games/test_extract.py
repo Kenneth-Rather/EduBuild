@@ -176,7 +176,7 @@ class MultiFileUploadTests(unittest.TestCase):
         cls.temp_directory.cleanup()
 
     def post(self, files):
-        with patch("games.routes.record_game"), patch(
+        with patch("games.store.save_game", return_value="game123"), patch(
             "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
         ) as generate, patch(
             "games.routes.run_playtest",

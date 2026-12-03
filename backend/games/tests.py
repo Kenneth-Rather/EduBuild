@@ -37,6 +37,15 @@ QUESTIONS = [
 ]
 
 
+def saved_games():
+    """(game id, teacher's email, game name) for every saved game."""
+    with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
+        return connection.execute(
+            "SELECT g.id, t.email, g.name FROM games_game g"
+            " JOIN teachers t ON t.id = g.teacher_id ORDER BY g.created_at"
+        ).fetchall()
+
+
 class GenerateGameTests(unittest.TestCase):
     """Verify the existing frontend request and response contract."""
 
@@ -77,7 +86,7 @@ class GenerateGameTests(unittest.TestCase):
         self.playtest_mock = self.playtest_patcher.start()
         with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
             with connection:
-                connection.execute("DELETE FROM games_gamerecord")
+                connection.execute("DELETE FROM games_game")
 
     def tearDown(self):
         self.playtest_patcher.stop()
@@ -92,8 +101,10 @@ class GenerateGameTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
+        body = response.json()
+        game_id = body.pop("game_id")
         self.assertEqual(
-            response.json(),
+            body,
             {
                 "status": "success",
                 "questions": QUESTIONS,
@@ -101,11 +112,7 @@ class GenerateGameTests(unittest.TestCase):
                 "playtest_status": "PASS",
             },
         )
-        with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
-            record = connection.execute(
-                "SELECT username, game_name FROM games_gamerecord"
-            ).fetchone()
-        self.assertEqual(record, (TEACHER_EMAIL, "Generated Trivia Game"))
+        self.assertEqual(saved_games(), [(game_id, TEACHER_EMAIL, "Generated Trivia Game")])
 
     def test_monster_battle_generation_uses_its_playtest_adapter(self):
         with patch(
@@ -158,11 +165,18 @@ class GenerateGameTests(unittest.TestCase):
         )
         self.playtest_mock.assert_called_once()
 
-        with closing(sqlite3.connect(database.DATABASE_PATH)) as connection:
-            record = connection.execute(
-                "SELECT username, game_name FROM games_gamerecord"
-            ).fetchone()
-        self.assertEqual(record, (TEACHER_EMAIL, "Water Cycle Quiz"))
+        game_id = response.json()["game_id"]
+        self.assertEqual(saved_games(), [(game_id, TEACHER_EMAIL, "Water Cycle Quiz")])
+
+    def test_game_that_fails_its_playtest_is_not_saved(self):
+        self.playtest_mock.return_value = {**PLAYTEST_REPORT, "status": "FAIL"}
+        with patch("games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)):
+            response = self.client.post("/api/generate-game/", json={"text": "Cats are mammals."})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["playtest_status"], "FAIL")
+        self.assertIsNone(response.json()["game_id"])
+        self.assertEqual(saved_games(), [])
 
     def test_unsupported_playtest_report_can_be_viewed(self):
         with patch("games.routes.run_playtest", wraps=playtest.run_playtest):

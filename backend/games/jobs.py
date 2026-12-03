@@ -82,13 +82,15 @@ def set_pipeline_step(job_id, step):
         set_stage(job_id, PIPELINE_TO_STAGE[step])
 
 
-def finish(job_id, questions, playtest_id=None, playtest_status=None):
+def finish(job_id, questions, playtest_id=None, playtest_status=None, game_id=None):
+    """game_id is None when the game wasn't saved (it failed its play-test)."""
     _update(
         job_id,
         status="done",
         questions=questions,
         playtest_id=playtest_id,
         playtest_status=playtest_status,
+        game_id=game_id,
     )
 
 

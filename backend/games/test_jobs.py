@@ -59,12 +59,17 @@ class GenerationJobTests(unittest.TestCase):
         job_id_known = threading.Event()
         release = threading.Event()
 
-        def slow_generate(text, grade, difficulty, num_questions, on_step, genre):
+        def slow_generate(text, grade, difficulty, num_questions, on_step, genre, flags):
             job_id_known.wait(2)
             for step in (READING, WRITING_QUESTIONS, CHECKING):
                 on_step(step)
                 seen.append(self.client.get(f"/api/generation-jobs/{job_id}").json()["stage"])
             release.wait(2)
+            # The verifier fixed one question and removed two (FR-8).
+            flags.extend(
+                {"question_number": n, "question": "Q", "reason": "Not in the lesson.", "action": action}
+                for n, action in ((1, "fixed"), (2, "removed"), (3, "removed"))
+            )
             return QUESTIONS, None
 
         with patch("games.store.save_game", return_value="game123") as save, patch(
@@ -90,6 +95,7 @@ class GenerationJobTests(unittest.TestCase):
         self.assertEqual(seen, ["reading", "writing", "checking"])
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["questions"], QUESTIONS)
+        self.assertEqual(job["checks"], {"fixed": 1, "removed": 2})
 
         self.assertEqual(job["playtest_status"], "PASS")
         self.assertEqual(job["playtest_id"], "test-playtest-id")
@@ -102,7 +108,7 @@ class GenerationJobTests(unittest.TestCase):
         playtest.assert_called_once()
 
     def test_ai_error_keeps_the_stage_and_gives_a_suggestion(self):
-        def failing_generate(text, grade, difficulty, num_questions, on_step, genre):
+        def failing_generate(text, grade, difficulty, num_questions, on_step, genre, flags):
             on_step(READING)
             on_step(WRITING_QUESTIONS)
             return [], "The writer AI's answer was not in the right format."

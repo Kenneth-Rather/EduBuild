@@ -22,8 +22,8 @@ export type NewGame = {
   files: File[];
 };
 
-// Placeholder until the backend stores games and gives them real IDs.
-export const PLACEHOLDER_GAME_ID = "1";
+// Used in the Generating page's URL until the game is saved and has a real ID.
+export const PLACEHOLDER_GAME_ID = "new";
 
 // Error with a message that's safe to show the teacher, and what to try next.
 export class GameApiError extends Error {
@@ -55,8 +55,29 @@ export type GenerationJob = {
   stage: string; // id of the current stage (or the one that failed)
   stages: GenerationStage[];
   data?: GeneratedGame; // set when status is 'done'
+  // Set when status is 'done': the saved game's ID, or null if it wasn't
+  // saved because it failed its automatic play-test.
+  gameId?: string | null;
   message?: string; // set when status is 'error'
   suggestion?: string;
+};
+
+// A game saved in the teacher's library, as the backend sends it.
+export type SavedGame = {
+  id: string;
+  name: string;
+  genre: string; // "Trivia" or "Monster Battle"
+  templateId: string;
+  grade: string;
+  difficulty: string;
+  createdAt: string; // ISO date and time
+  version: number;
+  questions: GameQuestion[];
+};
+
+// One row of the library: a saved game without its questions.
+export type GameSummary = Omit<SavedGame, "version" | "questions"> & {
+  questionCount: number;
 };
 
 // Sends the lesson files and settings to the backend, which starts building
@@ -121,8 +142,78 @@ export async function getGenerationJob(jobId: string): Promise<GenerationJob> {
       );
     }
     job.data = { questions: body.questions as GameQuestion[] };
+    job.gameId = typeof body.game_id === "string" ? body.game_id : null;
   }
   return job;
+}
+
+// The logged-in teacher's saved games, newest first.
+export async function listGames(): Promise<GameSummary[]> {
+  const body = await requestJson(`${API_URL}/api/games`);
+  if (!Array.isArray(body.games)) {
+    throw new GameApiError("The server sent back an unexpected answer.", TRY_AGAIN);
+  }
+  return (body.games as Record<string, unknown>[]).map((row) => ({
+    ...toGameBasics(row),
+    questionCount: Number(row.question_count ?? 0),
+  }));
+}
+
+// One saved game with its questions. Needs no login, so students can play it.
+export async function fetchGame(gameId: string): Promise<SavedGame> {
+  const body = await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}`,
+  );
+  return toSavedGame(body);
+}
+
+// Saves the teacher's edited questions as the game's next version. The backend
+// play-tests them first and refuses (with a message) if the test fails.
+export async function saveQuestions(
+  gameId: string,
+  questions: GameQuestion[],
+): Promise<SavedGame> {
+  const body = await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}/questions`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questions }),
+    },
+  );
+  return toSavedGame(body);
+}
+
+function toSavedGame(body: Record<string, unknown>): SavedGame {
+  const game = body.game as Record<string, unknown> | undefined;
+  if (!game || !Array.isArray(game.questions)) {
+    throw new GameApiError("The server sent back an unexpected answer.", TRY_AGAIN);
+  }
+  return {
+    ...toGameBasics(game),
+    version: Number(game.version ?? 1),
+    questions: game.questions as GameQuestion[],
+  };
+}
+
+// Deletes one of the teacher's games. Its share link stops working.
+export async function deleteGame(gameId: string): Promise<void> {
+  await requestJson(`${API_URL}/api/games/${encodeURIComponent(gameId)}`, {
+    method: "DELETE",
+  });
+}
+
+// The backend's snake_case game fields, in the names the frontend uses.
+function toGameBasics(game: Record<string, unknown>) {
+  return {
+    id: String(game.id),
+    name: String(game.name ?? ""),
+    genre: String(game.genre ?? "Trivia"),
+    templateId: String(game.template_id ?? "trivia"),
+    grade: String(game.grade ?? ""),
+    difficulty: String(game.difficulty ?? ""),
+    createdAt: String(game.created_at ?? ""),
+  };
 }
 
 // Fetches JSON. Errors from the backend ({ status: "error", message,

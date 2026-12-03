@@ -1,7 +1,7 @@
 // From scratch
 
 import { lazy, Suspense } from "react";
-import { useCurrentGame } from "../game/useCurrentGame";
+import { DIFFICULTIES, type SavedGame } from "../api/games";
 import TriviaGame from "../templates/trivia/TriviaGame";
 import type { TriviaQuestion } from "../types/trivia";
 import type { GameQuestion } from "../types/questions";
@@ -15,26 +15,21 @@ const toTriviaQuestions = (questions: GameQuestion[]): TriviaQuestion[] =>
     choices ? [{ question, choices, answer, source }] : [],
   );
 
-// Shared (via GameStage) by the Game page's Preview tab and the student Play page.
+// Shared (via GameStage) by the Game page's Preview tab and the student Play
+// page, so the teacher previews exactly what students get (FR-13).
 // Picks the template for the game's genre.
-// Until the backend stores games, it shows the game generated in this tab,
-// whatever the ID in the URL.
-function GamePlayer({ gameId }: { gameId: string }) {
-  void gameId;
-  const { game } = useCurrentGame();
+function GamePlayer({ game }: { game: SavedGame }) {
+  const title = game.name || "Untitled game";
 
-  if (game?.status !== "done" || !game.data) {
-    return <p>Game not found.</p>;
-  }
-
-  const title = game.request.name || "Untitled game";
-  if (game.request.genre === "Monster Battle") {
+  if (game.genre === "Monster Battle") {
+    const difficulty =
+      DIFFICULTIES.find((d) => d === game.difficulty) ?? DIFFICULTIES[0];
     return (
       <Suspense fallback={<p>Loading the battle...</p>}>
         <BattleGame
           title={title}
-          data={game.data}
-          difficulty={game.request.difficulty}
+          data={{ questions: game.questions }}
+          difficulty={difficulty}
         />
       </Suspense>
     );
@@ -42,7 +37,7 @@ function GamePlayer({ gameId }: { gameId: string }) {
   return (
     <TriviaGame
       title={title}
-      data={{ questions: toTriviaQuestions(game.data.questions) }}
+      data={{ questions: toTriviaQuestions(game.questions) }}
     />
   );
 }

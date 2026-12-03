@@ -102,21 +102,25 @@ def save_game(teacher_id, settings, questions, playtest_id=None):
                 " VALUES (?, 1, ?, ?)",
                 (game_id, playtest_id, created_at),
             ).lastrowid
-            connection.executemany(
-                "INSERT INTO games_question (version_id, position, type, question, question_json)"
-                " VALUES (?, ?, ?, ?, ?)",
-                [
-                    (
-                        version_id,
-                        position,
-                        q.get("type", "multiple_choice"),
-                        q["question"],
-                        json.dumps(q),
-                    )
-                    for position, q in enumerate(questions)
-                ],
-            )
+            _insert_questions(connection, version_id, questions)
     return game_id
+
+
+def _insert_questions(connection, version_id, questions):
+    connection.executemany(
+        "INSERT INTO games_question (version_id, position, type, question, question_json)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [
+            (
+                version_id,
+                position,
+                q.get("type", "multiple_choice"),
+                q["question"],
+                json.dumps(q),
+            )
+            for position, q in enumerate(questions)
+        ],
+    )
 
 
 def get_game(game_id):
@@ -146,6 +150,57 @@ def get_game(game_id):
         "version": version["number"],
         "questions": [json.loads(row["question_json"]) for row in rows],
     }
+
+
+def owns_game(game_id, teacher_id):
+    """True if this game exists and belongs to this teacher."""
+    with closing(_connect()) as connection:
+        return connection.execute(
+            "SELECT 1 FROM games_game WHERE id = ? AND teacher_id = ?", (game_id, teacher_id)
+        ).fetchone() is not None
+
+
+def save_new_version(game_id, teacher_id, questions, playtest_id=None):
+    """Save edited questions as the game's next version (FR-12, FR-14).
+
+    Earlier versions are kept. Returns the new version number, or None if
+    there's no such game or it belongs to someone else.
+    """
+    created_at = _now()
+    with closing(_connect()) as connection:
+        with connection:  # one transaction: all of it is saved, or none
+            owned = connection.execute(
+                "SELECT 1 FROM games_game WHERE id = ? AND teacher_id = ?",
+                (game_id, teacher_id),
+            ).fetchone()
+            if owned is None:
+                return None
+            number = connection.execute(
+                "SELECT COALESCE(MAX(number), 0) + 1 FROM games_version WHERE game_id = ?",
+                (game_id,),
+            ).fetchone()[0]
+            version_id = connection.execute(
+                "INSERT INTO games_version (game_id, number, playtest_id, created_at)"
+                " VALUES (?, ?, ?, ?)",
+                (game_id, number, playtest_id, created_at),
+            ).lastrowid
+            _insert_questions(connection, version_id, questions)
+    return number
+
+
+def delete_game(game_id, teacher_id):
+    """Delete one of this teacher's games, with its versions and questions.
+
+    Its share link stops working, since the game is gone (FR-3).
+    Returns False if there's no such game or it belongs to someone else.
+    """
+    with closing(_connect()) as connection:
+        with connection:
+            deleted = connection.execute(
+                "DELETE FROM games_game WHERE id = ? AND teacher_id = ?",
+                (game_id, teacher_id),
+            ).rowcount
+    return deleted == 1
 
 
 def list_games(teacher_id):

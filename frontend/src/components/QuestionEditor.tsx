@@ -182,7 +182,7 @@ function QuestionEditor({
                 onChange={(e) =>
                   edit(d.key, (q) => ({ ...q, source: e.target.value }))
                 }
-                placeholder="The lesson sentence that shows the answer (optional)"
+                placeholder="The lesson sentence that shows the answer"
               />
             </label>
 

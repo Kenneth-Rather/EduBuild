@@ -130,6 +130,11 @@ export function problemsWith(d: QuestionDraft): string[] {
       problems.push(`Put ${BLANK} in the question where the answer goes.`);
     }
   }
+  // The backend and the automatic playtest reject questions without one, and
+  // students see it after answering.
+  if (!clean(d.source)) {
+    problems.push("Add the sentence from the lesson that shows the answer.");
+  }
   return problems;
 }
 

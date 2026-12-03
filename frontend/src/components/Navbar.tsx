@@ -19,7 +19,7 @@ function Navbar() {
 
   return (
     <nav>
-      <Link to="/dashboard">EduBuild</Link>
+      <Link to="/">EduBuild</Link>
       <Link to="/dashboard">My Games</Link>
       <Link to="/create">Create Game</Link>
       <Link to="/settings">Settings</Link>

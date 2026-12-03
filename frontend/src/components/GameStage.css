@@ -1,0 +1,57 @@
+/* From scratch: the game area and its full-screen mode. */
+
+.game-stage {
+  width: 100%;
+}
+
+.game-stage-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--button-gap);
+  margin: 0 0 8px;
+}
+
+.game-stage-hint {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+button.game-stage-full {
+  color: var(--link);
+  background: var(--surface);
+  border-color: var(--border);
+  font-size: 16px;
+  padding: 6px 14px;
+}
+button.game-stage-full:hover {
+  background: var(--tint);
+  border-color: var(--border);
+}
+
+/* ---- Full screen (interactive boards and projectors) ---- */
+
+.game-stage.is-full {
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 12px 24px 24px;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+/* In full screen the button moves to the corner, out of the game's way. */
+.game-stage.is-full .game-stage-bar {
+  justify-content: flex-end;
+}
+
+/* Trivia: everything bigger so the back of the room can read it. */
+.game-stage.is-full .trivia {
+  max-width: 900px;
+  zoom: 1.4;
+}
+
+/* Monster Battle: as big as fits on screen. The arena is 16:9, and the bar
+   above it plus the HUD take about 130px. */
+.game-stage.is-full .battle {
+  max-width: min(100%, calc((100vh - 130px) * 16 / 9));
+}

@@ -15,7 +15,7 @@ const toTriviaQuestions = (questions: GameQuestion[]): TriviaQuestion[] =>
     choices ? [{ question, choices, answer, source }] : [],
   );
 
-// Shared by the Game page's Play tab and the student Play page.
+// Shared (via GameStage) by the Game page's Preview tab and the student Play page.
 // Picks the template for the game's genre.
 // Until the backend stores games, it shows the game generated in this tab,
 // whatever the ID in the URL.

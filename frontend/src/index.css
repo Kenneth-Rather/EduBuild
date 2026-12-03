@@ -1,30 +1,37 @@
 /* Started from the Vite React template's stylesheet; theme written from scratch. */
-/* "Deep Ocean & Teal" on white: navy text, a navy navbar, teal buttons.
-   Teal is too light for text on white, so it's only used behind navy text
-   (buttons) and for decoration; links use steel blue. */
+/* Soft sage and sand on white: deep green buttons and a pale sage navbar. The
+   three palette colours are all light, so text uses two dark greens of the
+   same hue (readable on every one of them). */
 
 :root {
   /* The palette */
-  --navy: #0b132b; /* midnight navy */
-  --slate: #1c2541; /* dark slate */
-  --steel: #3a506b; /* steel blue */
-  --teal: #5bc0be; /* bright teal */
-  --teal-dark: #45a9a7; /* teal buttons on hover */
-  --teal-light: #e6f5f5; /* soft teal tint behind things */
+  --sage-light: #cbded3;
+  --sage: #8ba49a;
+  --sand: #e2dfda;
+  /* Added for text: the palette colours are too light to read on white. */
+  --ink: #1f2a25; /* body text */
+  --forest: #2e4a3f; /* headings, links */
+  --sage-soft: #eef4f0; /* the upload box */
+  --sage-muted: #4f7464; /* softer green text, e.g. "browse files" */
+  --green: #3d7a61; /* buttons: deep green, livelier than the palette's grey sage */
+  --green-dark: #33684f; /* buttons on hover */
   --white: #fff;
 
   /* What each colour is for. Use these in the rest of the CSS. */
-  --text: var(--navy);
-  --text-h: var(--slate); /* headings */
-  --text-muted: #5f6f84; /* still readable on white */
-  --link: var(--steel);
-  --bg: var(--white);
-  --border: #cdd6e0;
-  --tint: var(--teal-light); /* hover and highlight backgrounds */
-  --focus: var(--steel); /* keyboard focus outlines and field borders */
-  --accent: var(--teal); /* buttons */
-  --accent-hover: var(--teal-dark);
-  --on-accent: var(--navy); /* text on teal */
+  --text: var(--ink);
+  --text-h: var(--forest); /* headings */
+  --text-muted: #5c6a63; /* still readable on white */
+  --link: var(--forest);
+  --bg: var(--white); /* the page */
+  --surface: var(--white); /* cards, fields and answer choices on the page */
+  --border: #6f8a7e; /* deeper sage: field edges stay visible (3:1 on white) */
+  --tint: var(--sage-light); /* hover and highlight backgrounds */
+  --focus: var(--forest); /* keyboard focus outlines and field borders */
+  --accent: var(--green); /* buttons */
+  --accent-hover: var(--green-dark);
+  --on-accent: var(--white); /* text on green */
+  --nav-bg: var(--sage-light);
+  --nav-text: var(--ink);
   --code-bg: var(--tint);
 
   --sans: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -112,7 +119,7 @@ a {
   color: var(--link);
 }
 
-/* Teal buttons with navy text. */
+/* Green buttons with white text. */
 button {
   font: inherit;
   font-weight: 600;
@@ -138,10 +145,10 @@ nav {
   align-items: center;
   gap: 16px;
   padding: 12px 24px;
-  background: var(--navy);
+  background: var(--nav-bg);
 }
 nav a {
-  color: var(--white);
+  color: var(--nav-text);
   font-weight: 600;
   text-decoration: none;
 }
@@ -152,13 +159,9 @@ nav a:hover {
 nav a:first-child {
   margin-right: auto;
 }
-nav a:hover,
-nav a:focus-visible {
-  color: var(--teal);
-}
 nav a:focus-visible,
 nav button:focus-visible {
-  outline-color: var(--teal);
+  outline-color: var(--focus);
 }
 
 input,
@@ -166,10 +169,16 @@ select,
 textarea {
   font: inherit;
   color: var(--text);
-  background: var(--white);
+  background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 6px;
   padding: 8px 12px;
+}
+/* Example text inside empty fields ("e.g. The Water Cycle"): light sage. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--sage);
+  opacity: 1; /* Firefox fades placeholders by default */
 }
 input:focus-visible,
 select:focus-visible,
@@ -205,13 +214,13 @@ a.button-link:hover {
 }
 /* Less important actions: outlined, on white. */
 a.button-link.secondary {
-  color: var(--steel);
-  background: var(--white);
+  color: var(--link);
+  background: var(--surface);
   border-color: var(--border);
 }
 a.button-link.secondary:hover {
   background: var(--tint);
-  border-color: var(--steel);
+  border-color: var(--link);
 }
 a.button-link.large {
   font-size: 22px;

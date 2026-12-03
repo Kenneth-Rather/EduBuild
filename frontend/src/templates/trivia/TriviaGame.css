@@ -52,7 +52,7 @@
   width: 100%;
   height: 12px;
   margin: 8px 0 24px;
-  accent-color: var(--teal);
+  accent-color: var(--accent);
 }
 .trivia .trivia-question {
   margin: 0 0 24px;
@@ -69,13 +69,13 @@
   font-size: 24px;
   text-align: left;
   color: var(--text);
-  background: var(--white);
+  background: var(--surface);
   border: 3px solid var(--border);
   border-radius: 12px;
 }
 .trivia .trivia-choice:hover:not(:disabled) {
   background: var(--tint);
-  border-color: var(--teal);
+  border-color: var(--accent);
 }
 .trivia .trivia-choice:disabled {
   opacity: 1;

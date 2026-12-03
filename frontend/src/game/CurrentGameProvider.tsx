@@ -61,8 +61,29 @@ export function CurrentGameProvider({ children }: { children: ReactNode }) {
         stages = job.stages.length > 0 ? job.stages : stages;
         stage = job.stage || stage;
 
+        if (job.status === "done" && job.gameId) {
+          setGame({
+            request,
+            status: "done",
+            stages,
+            stage,
+            data: job.data,
+            gameId: job.gameId,
+          });
+          return;
+        }
         if (job.status === "done") {
-          setGame({ request, status: "done", stages, stage, data: job.data });
+          // Built, but it failed its automatic play-test, so it wasn't saved.
+          setGame({
+            request,
+            status: "error",
+            stages,
+            stage,
+            error:
+              "Your game didn't pass its automatic test, so it wasn't saved.",
+            suggestion:
+              "Click Try again to build it again. If it keeps happening, let the EduBuild team know.",
+          });
           return;
         }
         if (job.status === "error") {

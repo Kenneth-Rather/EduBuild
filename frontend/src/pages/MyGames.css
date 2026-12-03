@@ -1,0 +1,40 @@
+/* From scratch: the game library table on My Games. */
+
+/* Narrow screens scroll the table sideways instead of squashing it. */
+.library-scroll {
+  width: 100%;
+  max-width: 960px;
+  overflow-x: auto;
+}
+
+.library {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.library th,
+.library td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.library th {
+  font-size: 0.9em;
+}
+
+/* The title can be long: let it wrap. */
+.library td:first-child {
+  white-space: normal;
+  font-weight: 600;
+}
+
+.library td:last-child {
+  text-align: right;
+}
+
+.my-games .form-error p {
+  margin: 4px 0;
+}

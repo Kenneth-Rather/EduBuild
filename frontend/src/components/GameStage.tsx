@@ -3,10 +3,11 @@
 // and the student Play page, so the preview runs the same game files.
 
 import { useEffect, useRef, useState } from "react";
+import type { SavedGame } from "../api/games";
 import GamePlayer from "./GamePlayer";
 import "./GameStage.css";
 
-function GameStage({ gameId }: { gameId: string }) {
+function GameStage({ game }: { game: SavedGame }) {
   const stage = useRef<HTMLDivElement>(null);
   const [isFull, setIsFull] = useState(false);
   // Some browsers (e.g. iPhone Safari) can't make a page element full screen.
@@ -44,7 +45,7 @@ function GameStage({ gameId }: { gameId: string }) {
           </button>
         </div>
       )}
-      <GamePlayer gameId={gameId} />
+      <GamePlayer game={game} />
     </div>
   );
 }

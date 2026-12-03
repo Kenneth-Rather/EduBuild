@@ -1,13 +1,12 @@
 // uses react-router (open source); stage list and spinner from scratch
 
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate } from "react-router";
 import Button from "../components/Button";
 import type { CurrentGame } from "../game/currentGameContext";
 import { useCurrentGame } from "../game/useCurrentGame";
 import "./Generating.css";
 
 function Generating() {
-  const { id } = useParams();
   const { game, retry } = useCurrentGame();
 
   if (!game) {
@@ -21,8 +20,8 @@ function Generating() {
     );
   }
 
-  if (game.status === "done") {
-    return <Navigate to={`/games/${id}`} replace />;
+  if (game.status === "done" && game.gameId) {
+    return <Navigate to={`/games/${game.gameId}`} replace />;
   }
 
   if (game.status === "error") {

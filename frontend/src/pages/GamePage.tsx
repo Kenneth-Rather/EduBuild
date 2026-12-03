@@ -1,13 +1,15 @@
 // uses react-router (open source)
 
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
+import { GameApiError, saveQuestions, type SavedGame } from '../api/games'
 import Button from '../components/Button'
 import GameStage from '../components/GameStage'
 import QuestionEditor from '../components/QuestionEditor'
 import SharePopup from '../components/SharePopup'
 import { LEAVE_MESSAGE, useLeaveWarning } from '../game/useLeaveWarning'
-import { useCurrentGame } from '../game/useCurrentGame'
+import { useSavedGame } from '../game/useSavedGame'
+import type { GameQuestion } from '../types/questions'
 
 function GamePage() {
   const { id = '' } = useParams()
@@ -18,7 +20,11 @@ function GamePage() {
   const [unsaved, setUnsaved] = useState(false)
   // Changes after each save, so the Preview tab starts a fresh game.
   const [playRound, setPlayRound] = useState(0)
-  const { game, updateQuestions } = useCurrentGame()
+  // The game as last saved from the Edit tab (newer than the one first loaded).
+  const [edited, setEdited] = useState<SavedGame | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<GameApiError | null>(null)
+  const saved = useSavedGame(id)
 
   useLeaveWarning(unsaved)
 
@@ -30,11 +36,51 @@ function GamePage() {
     return true
   }
 
-  const questions = game?.status === 'done' ? game.data?.questions : undefined
+  if (saved.status === 'loading') {
+    return <p role="status">Loading your game...</p>
+  }
+  if (saved.status === 'error') {
+    return (
+      <>
+        <h1>We couldn't open this game</h1>
+        <p className="form-error" role="alert">
+          {saved.error.message}
+        </p>
+        <Link to="/dashboard" className="button-link">
+          Back to My Games
+        </Link>
+      </>
+    )
+  }
+
+  const game = edited?.id === id ? edited : saved.game
+
+  // Saves the edited questions on the server as a new version. The server
+  // play-tests them first, so this can take a few seconds.
+  async function handleSave(questions: GameQuestion[]) {
+    setSaving(true)
+    setSaveError(null)
+    try {
+      setEdited(await saveQuestions(id, questions))
+      setUnsaved(false)
+      // Run the demo with the saved questions.
+      setPlayRound((n) => n + 1)
+      setTab('play')
+    } catch (err) {
+      setUnsaved(true) // the edits are still only on this screen
+      setSaveError(
+        err instanceof GameApiError
+          ? err
+          : new GameApiError('Something went wrong.', 'Click Save again.'),
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <>
-      <h1>{game?.request.name || 'Untitled game'}</h1>
+      <h1>{game.name || 'Untitled game'}</h1>
 
       <div role="tablist" className="button-row game-tabs">
         <Button
@@ -52,24 +98,27 @@ function GamePage() {
           <p className="hint preview-note">
             Student view: this is exactly what students will see.
           </p>
-          <GameStage key={playRound} gameId={id} />
+          <GameStage key={playRound} game={game} />
         </>
-      ) : questions && game ? (
-        <QuestionEditor
-          questions={questions}
-          genre={game.request.genre}
-          grade={game.request.grade}
-          onDirtyChange={setUnsaved}
-          onSave={(edited) => {
-            updateQuestions(edited)
-            setUnsaved(false)
-            // Run the demo with the saved questions.
-            setPlayRound((n) => n + 1)
-            setTab('play')
-          }}
-        />
       ) : (
-        <p>Game not found.</p>
+        <>
+          {saving && (
+            <p role="status">Saving and testing your game... This can take a few seconds.</p>
+          )}
+          {saveError && (
+            <div className="form-error" role="alert">
+              <p>{saveError.message}</p>
+              {saveError.suggestion && <p>{saveError.suggestion}</p>}
+            </div>
+          )}
+          <QuestionEditor
+            questions={game.questions}
+            genre={game.genre}
+            grade={game.grade}
+            onDirtyChange={setUnsaved}
+            onSave={(questions) => void handleSave(questions)}
+          />
+        </>
       )}
 
       <div className="button-row game-actions">

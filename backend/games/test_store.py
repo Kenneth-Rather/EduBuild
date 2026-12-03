@@ -125,6 +125,74 @@ class LibraryRouteTests(StoreTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([g["id"] for g in response.json()["games"]], [mine])
 
+    def test_deleting_a_game_removes_it_and_its_link(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+
+        response = self.client.delete(f"/api/games/{game_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get("/api/games").json()["games"], [])
+        self.assertEqual(self.client.get(f"/api/games/{game_id}").status_code, 404)
+
+    def test_cannot_delete_someone_elses_game(self):
+        theirs = store.save_game(make_teacher("someone@example.com"), settings(), QUESTIONS)
+
+        response = self.client.delete(f"/api/games/{theirs}")
+        self.assertEqual(response.status_code, 404)
+        self.assertIsNotNone(store.get_game(theirs))
+
+    def test_delete_needs_login(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+
+        with TestClient(app) as anonymous:
+            response = anonymous.delete(f"/api/games/{game_id}")
+        self.assertEqual(response.status_code, 401)
+        self.assertIsNotNone(store.get_game(game_id))
+
+    def save_edits(self, game_id, questions, playtest_report=PASS):
+        with patch("games.library_routes.run_playtest", return_value=playtest_report) as test:
+            response = self.client.put(
+                f"/api/games/{game_id}/questions", json={"questions": questions}
+            )
+        return response, test
+
+    def test_edited_questions_become_version_2_after_passing_the_playtest(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+
+        response, playtest = self.save_edits(game_id, MIXED_QUESTIONS)
+
+        self.assertEqual(response.status_code, 200)
+        playtest.assert_called_once()
+        game = response.json()["game"]
+        self.assertEqual((game["version"], game["questions"]), (2, MIXED_QUESTIONS))
+        # Students' link now gets the edited version.
+        self.assertEqual(store.get_game(game_id)["questions"], MIXED_QUESTIONS)
+
+    def test_edits_that_fail_the_playtest_are_not_saved(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+
+        response, _ = self.save_edits(game_id, MIXED_QUESTIONS, FAIL)
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(store.get_game(game_id)["version"], 1)
+
+    def test_incomplete_questions_are_refused_before_testing(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+        no_answer = {**QUESTIONS[0], "answer": "Not a choice"}
+
+        for questions in ([], [no_answer]):
+            response, playtest = self.save_edits(game_id, questions)
+            self.assertEqual(response.status_code, 400)
+            playtest.assert_not_called()
+
+    def test_cannot_edit_someone_elses_game(self):
+        theirs = store.save_game(make_teacher("someone@example.com"), settings(), QUESTIONS)
+
+        response, playtest = self.save_edits(theirs, MIXED_QUESTIONS)
+
+        self.assertEqual(response.status_code, 404)
+        playtest.assert_not_called()
+        self.assertEqual(store.get_game(theirs)["version"], 1)
+
     def test_library_needs_login(self):
         with TestClient(app) as anonymous:
             response = anonymous.get("/api/games")

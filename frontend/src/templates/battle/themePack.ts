@@ -1,13 +1,13 @@
 // From scratch: which art Monster Battle uses and how its sprite sheets are laid out.
-// Art: "Mystic Woods" by Game Endeavor (free version, non-commercial use).
+// Art: "Mystic Woods" by Game Endeavor. Works with the free version; the paid
+// version adds the lake, berry trees, logs and other scenery marked `premium`
+// below (the free sheets show a "Premium Version!" placeholder there).
 // The files are NOT in git (the licence doesn't allow sharing them); see
 // frontend/public/assets/README.md for how to install them.
 // Later, AI-generated art for the teacher's theme can replace this object.
 //
-// The free pack has the hero and a slime. Its skeleton sheet is only a
-// "Premium Version!" placeholder, so every monster is a slime variant for now.
-// With the premium pack, add a skeleton sheet (same layout as the slime, on a
-// 48x48 grid, 6 columns) and point a monster's `sheet` at it.
+// Monsters are slimes and small skeletons, and the boss is a big skeleton. The free pack's skeleton is
+// only a "Premium Version!" placeholder, so with it the boss is a golden slime.
 
 import type { MonsterKind } from "./rules";
 
@@ -38,20 +38,31 @@ export interface ImageRegion {
   height: number;
 }
 
+// A piece of scenery cut out of objects.png.
+export interface SceneryObject extends ImageRegion {
+  // The part you can't walk through: a box centred on the object, `lift`
+  // pixels up from the bottom of its picture (trees: the trunk, not the
+  // leaves or shadow). No box = walk right over it (saplings, skulls).
+  solid?: { width: number; height: number; lift: number };
+  premium?: true; // only in the paid version of the pack
+}
+
 // A tree, rock etc. placed in the arena. (x, y) is where its base touches the
 // ground, in arena pixels (the arena is 384 x 216).
 export interface SceneryItem {
-  object: string; // a name from THEME.scenery.objects.regions
+  object: SceneryName;
   x: number;
   y: number;
 }
 
 // How a monster kind looks: which sheet, how big, and what colour.
 export interface MonsterLook {
-  sheet: "slime";
+  sheet: "slime" | "skeleton";
   scale: number;
   tint?: number; // recolour (keeps the shading); undefined = original colours
   placeholderColor: number; // used when the art isn't installed
+  // How it looks with the free pack, if different (it has no skeleton).
+  freeArt?: Omit<MonsterLook, "placeholderColor" | "freeArt">;
 }
 
 const loop = (row: number, frames: number, frameRate = 8): SheetAnimation => ({
@@ -81,11 +92,18 @@ const MONSTER_LOOKS: Record<MonsterKind, MonsterLook> = {
     tint: 0x9b59ff,
     placeholderColor: 0x8e5cd9,
   },
-  slimeKing: {
-    sheet: "slime",
-    scale: 2.5,
-    tint: 0xffc21a,
+  // A small skeleton, about a slime's size.
+  skeleton: {
+    sheet: "skeleton",
+    scale: 1,
+    placeholderColor: 0xd9d4c7,
+    freeArt: { sheet: "slime", scale: 1, tint: 0xb8b8b8 }, // a grey slime
+  },
+  skeletonKing: {
+    sheet: "skeleton",
+    scale: 1.75,
     placeholderColor: 0xe0a800,
+    freeArt: { sheet: "slime", scale: 2.5, tint: 0xffc21a }, // a golden slime
   },
 };
 
@@ -139,12 +157,18 @@ function footpath(col: number, lastRow: number): TilePlacement[] {
   }));
 }
 
-// A horizontal fence from firstCol to lastCol.
-function fence(
-  firstCol: number,
-  lastCol: number,
-  row: number,
-): TilePlacement[] {
+// A straight horizontal fence on the grid, from firstCol to lastCol.
+export interface FenceRun {
+  firstCol: number;
+  lastCol: number;
+  row: number;
+}
+
+export function fenceTiles({
+  firstCol,
+  lastCol,
+  row,
+}: FenceRun): TilePlacement[] {
   return Array.from({ length: lastCol - firstCol + 1 }, (_, i) => ({
     col: firstCol + i,
     row,
@@ -156,6 +180,230 @@ function fence(
           : FENCE.middle,
   }));
 }
+
+const SCENERY_OBJECTS = {
+  // In the free pack too.
+  bigTree: {
+    x: 0,
+    y: 80,
+    width: 48,
+    height: 64,
+    solid: { width: 18, height: 7, lift: 6 },
+  },
+  tallTree: {
+    x: 128,
+    y: 96,
+    width: 32,
+    height: 48,
+    solid: { width: 10, height: 5, lift: 2 },
+  },
+  bush: {
+    x: 96,
+    y: 112,
+    width: 32,
+    height: 32,
+    solid: { width: 26, height: 7, lift: 1 },
+  },
+  stump: {
+    x: 160,
+    y: 112,
+    width: 32,
+    height: 32,
+    solid: { width: 20, height: 6, lift: 7 },
+  },
+  rock: {
+    x: 0,
+    y: 16,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 6, lift: 1 },
+  },
+  // Paid pack only.
+  berryTree: {
+    x: 48,
+    y: 80,
+    width: 48,
+    height: 64,
+    solid: { width: 18, height: 7, lift: 6 },
+    premium: true,
+  },
+  roundTree: {
+    x: 0,
+    y: 144,
+    width: 48,
+    height: 64,
+    solid: { width: 14, height: 6, lift: 3 },
+    premium: true,
+  },
+  roundBerryTree: {
+    x: 48,
+    y: 144,
+    width: 48,
+    height: 64,
+    solid: { width: 14, height: 6, lift: 3 },
+    premium: true,
+  },
+  bench: {
+    x: 48,
+    y: 16,
+    width: 32,
+    height: 16,
+    solid: { width: 28, height: 5, lift: 1 },
+    premium: true,
+  },
+  smallStump: {
+    x: 160,
+    y: 88,
+    width: 32,
+    height: 24,
+    solid: { width: 14, height: 5, lift: 3 },
+    premium: true,
+  },
+  mossyRock: {
+    x: 16,
+    y: 16,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 6, lift: 2 },
+    premium: true,
+  },
+  mossyRock2: {
+    x: 32,
+    y: 16,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 6, lift: 1 },
+    premium: true,
+  },
+  log: {
+    x: 96,
+    y: 96,
+    width: 32,
+    height: 16,
+    solid: { width: 26, height: 5, lift: 2 },
+    premium: true,
+  },
+  mossyLog: {
+    x: 96,
+    y: 80,
+    width: 32,
+    height: 16,
+    solid: { width: 26, height: 5, lift: 2 },
+    premium: true,
+  },
+  longLog: {
+    x: 96,
+    y: 144,
+    width: 48,
+    height: 16,
+    solid: { width: 42, height: 5, lift: 2 },
+    premium: true,
+  },
+  barrel: {
+    x: 48,
+    y: 0,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 5, lift: 2 },
+    premium: true,
+  },
+  tub: {
+    x: 16,
+    y: 0,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 5, lift: 1 },
+    premium: true,
+  },
+  sign: {
+    x: 0,
+    y: 0,
+    width: 16,
+    height: 16,
+    solid: { width: 6, height: 3, lift: 3 },
+    premium: true,
+  },
+  gravestone: {
+    x: 96,
+    y: 0,
+    width: 16,
+    height: 16,
+    solid: { width: 12, height: 5, lift: 2 },
+    premium: true,
+  },
+  skull: { x: 112, y: 0, width: 16, height: 16, premium: true },
+  sapling: { x: 128, y: 80, width: 16, height: 16, premium: true },
+} satisfies Record<string, SceneryObject>;
+// (objects.png also has beds, tables and shelves for indoor scenes; unused.)
+
+export type SceneryName = keyof typeof SCENERY_OBJECTS;
+
+// The lake's tiles in water1.png ... water6.png (6 x 4 tiles of 16px; the six
+// images are the frames of the ripple animation).
+const WATER = {
+  topLeft: 1,
+  top: 2,
+  topRight: 3,
+  left: 7,
+  middle: 8,
+  right: 9,
+  bottomLeft: 13,
+  bottom: 14,
+  bottomRight: 15,
+  island: [4, 5, 10, 11], // a 2 x 2 grassy island: top left, top right, ...
+};
+
+// A rectangular lake on the grid, its edges and corners filled in.
+function lakeTiles(lake: {
+  col: number;
+  row: number;
+  columns: number;
+  rows: number;
+  island?: { col: number; row: number };
+}): TilePlacement[] {
+  const tiles: TilePlacement[] = [];
+  const lastCol = lake.col + lake.columns - 1;
+  const lastRow = lake.row + lake.rows - 1;
+  for (let row = lake.row; row <= lastRow; row++) {
+    for (let col = lake.col; col <= lastCol; col++) {
+      const top = row === lake.row;
+      const bottom = row === lastRow;
+      const left = col === lake.col;
+      const right = col === lastCol;
+      let frame = WATER.middle;
+      if (top)
+        frame = left ? WATER.topLeft : right ? WATER.topRight : WATER.top;
+      else if (bottom)
+        frame = left
+          ? WATER.bottomLeft
+          : right
+            ? WATER.bottomRight
+            : WATER.bottom;
+      else if (left) frame = WATER.left;
+      else if (right) frame = WATER.right;
+      const island = lake.island;
+      if (
+        island &&
+        col - island.col >= 0 &&
+        col - island.col < 2 &&
+        row - island.row >= 0 &&
+        row - island.row < 2
+      ) {
+        frame = WATER.island[(row - island.row) * 2 + (col - island.col)];
+      }
+      tiles.push({ col, row, frame });
+    }
+  }
+  return tiles;
+}
+
+const LAKE = {
+  col: 15,
+  row: 1,
+  columns: 6,
+  rows: 4,
+  island: { col: 18, row: 2 },
+};
 
 export const THEME = {
   credit: "Art: Mystic Woods by Game Endeavor",
@@ -184,43 +432,87 @@ export const THEME = {
     url: "sprites/tilesets/plains.png",
     tiles: [...road(6), ...footpath(5, 4)],
   },
+  // Fences block walking (see fenceBox in the arena).
   fences: {
     key: "fences",
     url: "sprites/tilesets/fences.png",
-    tiles: [...fence(8, 13, 5), ...fence(16, 20, 9), ...fence(2, 6, 10)],
+    runs: [
+      { firstCol: 8, lastCol: 13, row: 5 },
+      { firstCol: 16, lastCol: 20, row: 9 },
+      { firstCol: 2, lastCol: 6, row: 10 },
+    ] satisfies FenceRun[],
   },
-  // Trees and rocks: the free pieces of objects.png (the rest of that sheet is
-  // a "Premium Version!" placeholder). Each includes its own shadow.
+  // A pond in the top right (paid pack only), rippling, with lily pads and a
+  // rock. Nobody can walk into it.
+  lake: {
+    frames: [1, 2, 3, 4, 5, 6].map((n) => ({
+      key: `water${n}`,
+      url: `sprites/tilesets/water${n}.png`,
+    })),
+    frameRate: 4,
+    ...LAKE,
+    tiles: lakeTiles(LAKE),
+    lilies: {
+      key: "lilies",
+      url: "sprites/tilesets/water_lillies.png",
+      tiles: [
+        { col: 16, row: 2, frame: 0 },
+        { col: 19, row: 4, frame: 4 },
+      ] satisfies TilePlacement[],
+    },
+    rock: {
+      key: "waterRock",
+      url: "sprites/objects/rock_in_water_01-sheet.png",
+      frames: 6,
+      col: 17,
+      row: 3,
+    },
+  },
+  // Trees, rocks, logs etc. from objects.png. Each includes its own shadow.
   scenery: {
     objects: {
       key: "objects",
       url: "sprites/objects/objects.png",
-      regions: {
-        bigTree: { x: 0, y: 80, width: 48, height: 64 },
-        tallTree: { x: 128, y: 96, width: 32, height: 48 },
-        bush: { x: 96, y: 112, width: 32, height: 32 },
-        stump: { x: 160, y: 112, width: 32, height: 32 },
-        rock: { x: 0, y: 16, width: 16, height: 16 },
-      } satisfies Record<string, ImageRegion>,
+      regions: SCENERY_OBJECTS,
+      // A spot that's empty in the paid sheet but covered by the free
+      // sheet's "Premium Version!" placeholder: how the game tells them apart.
+      premiumCheck: { x: 40, y: 56 },
     },
     // Woods round the edges, the road through the middle left clear.
+    // Premium pieces are left out with the free pack.
     layout: [
+      // Top left, by the footpath.
       { object: "bigTree", x: 16, y: 58 },
       { object: "tallTree", x: 58, y: 40 },
-      { object: "bush", x: 98, y: 26 },
+      { object: "bush", x: 114, y: 28 },
+      { object: "sign", x: 104, y: 80 },
+      { object: "bench", x: 52, y: 90 },
       { object: "rock", x: 150, y: 20 },
-      { object: "rock", x: 120, y: 72 },
-      { object: "bush", x: 282, y: 28 },
-      { object: "tallTree", x: 324, y: 42 },
+      { object: "mossyRock", x: 124, y: 74 },
+      // Top middle, behind the fence.
+      { object: "log", x: 160, y: 46 },
+      { object: "berryTree", x: 200, y: 54 },
+      { object: "sapling", x: 228, y: 28 },
+      // Top right, round the lake.
+      { object: "mossyRock2", x: 234, y: 88 },
       { object: "bigTree", x: 368, y: 62 },
-      { object: "stump", x: 300, y: 76 },
+      { object: "smallStump", x: 352, y: 90 },
+      // Bottom left: a little farm corner by the fence.
       { object: "bigTree", x: 22, y: 220 },
+      { object: "barrel", x: 124, y: 172 },
+      { object: "tub", x: 140, y: 176 },
+      { object: "longLog", x: 76, y: 204 },
+      // Bottom middle.
       { object: "bush", x: 150, y: 222 },
       { object: "stump", x: 196, y: 196 },
       { object: "rock", x: 250, y: 176 },
-      { object: "rock", x: 236, y: 204 },
+      { object: "mossyRock", x: 236, y: 204 },
+      // Bottom right: an old grave under the berry tree.
+      { object: "sapling", x: 280, y: 190 },
+      { object: "gravestone", x: 336, y: 190 },
+      { object: "skull", x: 320, y: 198 },
       { object: "bush", x: 300, y: 222 },
-      { object: "bigTree", x: 360, y: 226 },
+      { object: "roundBerryTree", x: 362, y: 226 },
     ] satisfies SceneryItem[],
   },
   // Streak reward chest: 4 frames of it opening. The freeze chest is tinted
@@ -271,6 +563,27 @@ export const THEME = {
         hurtSide: once(CHARACTER_ROWS.monster.hurt + 1, 3),
         hurtUp: once(CHARACTER_ROWS.monster.hurt + 2, 3),
         death: once(CHARACTER_ROWS.monster.death, 5),
+      },
+    },
+    // Paid pack only (the free one is a placeholder). 48x48 like the hero.
+    skeleton: {
+      key: "skeleton",
+      url: "sprites/characters/skeleton.png",
+      frameWidth: 48,
+      frameHeight: 48,
+      columns: 6,
+      offsetY: -10,
+      animations: {
+        walkDown: loop(CHARACTER_ROWS.monster.walk, 6, 8),
+        walkSide: loop(CHARACTER_ROWS.monster.walk + 1, 6, 8),
+        walkUp: loop(CHARACTER_ROWS.monster.walk + 2, 6, 8),
+        attackDown: once(CHARACTER_ROWS.monster.attack, 6, 14),
+        attackSide: once(CHARACTER_ROWS.monster.attack + 1, 6, 14),
+        attackUp: once(CHARACTER_ROWS.monster.attack + 2, 6, 14),
+        hurtDown: once(CHARACTER_ROWS.monster.hurt, 3),
+        hurtSide: once(CHARACTER_ROWS.monster.hurt + 1, 3),
+        hurtUp: once(CHARACTER_ROWS.monster.hurt + 2, 3),
+        death: once(CHARACTER_ROWS.monster.death, 5, 8),
       },
     },
   } satisfies Record<string, SpriteSheet>,

@@ -52,7 +52,10 @@ def ask(role, prompt):
         client = anthropic.Anthropic(api_key=os.getenv(settings["key"]))
         response = client.messages.create(
             model=os.getenv(settings["model"]),
-            max_tokens=4000,
+            # Room for a 30-question Monster Battle (each with its source
+            # sentence, ~2-3k tokens) plus the model's thinking, which also
+            # counts toward this cap. Only what's used is billed.
+            max_tokens=8000,
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": os.getenv(settings["effort"], "medium")},
         )

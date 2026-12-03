@@ -90,9 +90,13 @@ def read_settings(request: Request, payload):
             f"{genre} isn't a game type we can make yet.",
             "Pick " + " or ".join(GENRES) + " on Create Game.",
         )
-    # Monster Battle needs enough questions for its 5 waves.
-    default_count = BATTLE_NUM_QUESTIONS if genre == MONSTER_BATTLE else NUM_QUESTIONS
-    num_questions = read_num_questions(payload, default_count)
+    # Monster Battle always gets enough questions for its 5 waves; the teacher
+    # only picks a number for trivia.
+    num_questions = (
+        BATTLE_NUM_QUESTIONS
+        if genre == MONSTER_BATTLE
+        else read_num_questions(payload, NUM_QUESTIONS)
+    )
     if num_questions is None:
         raise RequestError(
             f"Number of questions must be between {MIN_QUESTIONS} and {MAX_QUESTIONS}.",

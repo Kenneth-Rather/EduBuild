@@ -163,7 +163,7 @@ class GenerationJobTests(unittest.TestCase):
         self.assertTrue(response.json()["suggestion"])
         generate.assert_not_called()
 
-    def test_monster_battle_asks_for_twenty_questions(self):
+    def test_monster_battle_asks_for_thirty_questions(self):
         with patch(
             "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
         ) as generate, patch("games.store.save_game"), patch(
@@ -173,7 +173,7 @@ class GenerationJobTests(unittest.TestCase):
             _, body = self.start(json={"text": "Bees make honey.", "genre": "Monster Battle"})
             self.wait_until_finished(body["job_id"])
 
-        self.assertEqual(generate.call_args.args[3], 20)
+        self.assertEqual(generate.call_args.args[3], 30)
         self.assertEqual(generate.call_args.kwargs["genre"], "Monster Battle")
 
     def test_unknown_genre_is_refused(self):

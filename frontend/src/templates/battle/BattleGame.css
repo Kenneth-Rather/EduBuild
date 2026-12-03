@@ -146,6 +146,43 @@
   }
 }
 
+/* Countdown for the open question. */
+.battle-timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 6px;
+}
+.battle-timer-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: #dfe7e2;
+  overflow: hidden;
+}
+.battle-timer-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
+.battle-timer-bar.is-low .battle-timer-fill {
+  background: #b42318;
+}
+.battle-timer-number {
+  min-width: 48px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.battle-timer-bar.is-low + .battle-timer-number {
+  color: #b42318;
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-timer-fill {
+    transition: none;
+  }
+}
+
 .battle-question-monster {
   margin: 0;
   font-size: 14px;
@@ -219,6 +256,87 @@
 .battle-feedback-source {
   margin: 0 0 10px;
   font-style: italic;
+}
+
+/* ---- Attack button under the arena ---- */
+
+.battle-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.battle .battle-attack,
+.battle .battle-dash {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 22px;
+  font-size: 20px;
+}
+.battle .battle-attack:disabled,
+.battle .battle-dash:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.battle-attack-label,
+.battle-attack kbd {
+  position: relative; /* above the cooldown sweep */
+}
+.battle-attack kbd,
+.battle-dash kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Shrinks to nothing as the hero gets ready to attack again. */
+.battle-attack-cooldown {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  transform-origin: left;
+  animation: battle-cooldown linear forwards;
+}
+@keyframes battle-cooldown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Dash charges in the HUD. */
+.battle-dashes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.battle-dash-pip {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+}
+.battle-dash-pip.is-ready {
+  background: #9fd3ff;
+  border-color: #9fd3ff;
+}
+
+.battle-hint {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.battle-question-monster.is-attack {
+  color: var(--text-h);
 }
 
 .battle-art-note {

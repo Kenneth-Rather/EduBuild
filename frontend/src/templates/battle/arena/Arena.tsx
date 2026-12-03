@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import Phaser from "phaser";
 import type { ArenaBridge } from "../bridge";
-import type { Pace } from "../rules";
 import { THEME } from "../themePack";
 import { ARENA_HEIGHT, ARENA_WIDTH, ArenaScene } from "./ArenaScene";
 
@@ -22,7 +21,7 @@ async function isArtInstalled(): Promise<boolean> {
   }
 }
 
-function Arena({ bridge, pace }: { bridge: ArenaBridge; pace: Pace }) {
+function Arena({ bridge, windupMs }: { bridge: ArenaBridge; windupMs: number }) {
   const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,14 +45,14 @@ function Arena({ bridge, pace }: { bridge: ArenaBridge; pace: Pace }) {
         },
         audio: { noAudio: true },
         banner: false,
-        scene: new ArenaScene(bridge, pace, artInstalled),
+        scene: new ArenaScene(bridge, artInstalled, windupMs),
       });
     }
     return () => {
       cancelled = true;
       game?.destroy(true);
     };
-  }, [bridge, pace]);
+  }, [bridge, windupMs]);
 
   return (
     <div

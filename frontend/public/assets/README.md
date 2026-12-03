@@ -14,9 +14,14 @@ redistribute** it, so the files are git-ignored. Each teammate installs them:
    (The zip and any `mystic_woods_*` folders are git-ignored too.)
 3. Reload the game page.
 
-The free pack only has the hero and a slime: its skeleton is a "Premium
-Version!" placeholder. So all monsters are recoloured slimes. With the premium
-pack, a skeleton can be added in `themePack.ts`.
+**Paid pack (recommended).** The paid version ($3.99+, same page) adds the
+lake, berry trees, logs, barrels, a gravestone and more to the arena. Unzip
+`mystic_woods_2.2.zip` the same way, so its files replace the free ones in
+`mystic-woods/` (same file names). The game detects which pack you have: with
+the free one, those extra pieces are simply left out.
+
+Either way all monsters are recoloured slimes for now. The paid pack also has a
+skeleton, which can be added in `themePack.ts`.
 
 Without the files the game still works; it draws simple shapes instead.
 Sprite-sheet layout (frame sizes, animation rows) lives in

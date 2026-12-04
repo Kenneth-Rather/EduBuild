@@ -69,6 +69,7 @@ export function CurrentGameProvider({ children }: { children: ReactNode }) {
             stage,
             data: job.data,
             gameId: job.gameId,
+            removedCount: job.removedCount,
           });
           return;
         }

@@ -6,7 +6,13 @@ from unittest.mock import patch
 from unittest import TestCase
 
 from pipeline import llm
-from pipeline.orchestrator import is_good_question, run_pipeline, source_in_lesson, tidy_question
+from pipeline.orchestrator import (
+    MAX_FIX_ROUNDS,
+    is_good_question,
+    run_pipeline,
+    source_in_lesson,
+    tidy_question,
+)
 from pipeline.stages import (
     BUILDING,
     CHECKING,
@@ -121,11 +127,25 @@ class VerifierFixTests(TestCase):
         self.assertEqual(replies, [], "the verifier was asked fewer times than expected")
         return run, prompts
 
+    SECOND_FIX = {
+        "type": "multiple_choice",
+        "question": "What does very hot water turn into?",
+        "choices": ["Ice", "Steam"],
+        "answer": "Steam",
+        "source": "When water gets very hot, it boils and turns into steam.",
+    }
+
     def flag_q2(self, fix, reason="The answer is wrong."):
         return {"results": [
             {"question_number": 1, "supported": True},
             {"question_number": 2, "supported": False, "reason": reason, "fixed_question": fix},
         ]}
+
+    def rejected(self, fix=None):
+        return {"results": [{"question_number": 1, "supported": False, "fixed_question": fix}]}
+
+    def accepted(self):
+        return {"results": [{"question_number": 1, "supported": True}]}
 
     def test_good_fix_is_kept_in_place_and_marked(self):
         run, prompts = self.run_with_verifier(
@@ -144,21 +164,60 @@ class VerifierFixTests(TestCase):
         self.assertIn("What happens to very hot water?", prompts[1])
         self.assertNotIn("What does water turn into when it freezes?", prompts[1])
 
-    def test_fix_that_fails_its_second_check_is_removed(self):
+    def test_question_rejected_every_round_is_removed(self):
+        run, prompts = self.run_with_verifier(
+            self.flag_q2(self.GOOD_FIX),
+            *[self.rejected() for _ in range(MAX_FIX_ROUNDS)],
+        )
+        self.assertEqual(len(prompts), 1 + MAX_FIX_ROUNDS)
+        self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"][0]["action"], "removed")
+
+    def test_rejected_fix_is_rewritten_again_until_accepted(self):
+        run, prompts = self.run_with_verifier(
+            self.flag_q2(self.GOOD_FIX),
+            self.rejected(self.SECOND_FIX),
+            self.accepted(),
+        )
+        self.assertEqual(run["step"], DONE)
+        self.assertEqual(len(prompts), 3)
+        self.assertEqual(run["questions"][1]["question"], "What does very hot water turn into?")
+        self.assertTrue(run["questions"][1]["ai_fixed"])
+        self.assertEqual(run["questions"][1]["ai_fix_reason"], "The answer is wrong.")
+        self.assertEqual(run["flags"][0]["action"], "fixed")
+        self.assertIn("What does very hot water turn into?", prompts[2])
+
+    def test_question_with_no_usable_fix_is_sent_back_for_a_rewrite(self):
+        run, prompts = self.run_with_verifier(
+            self.flag_q2(None),
+            self.rejected(self.GOOD_FIX),
+            self.accepted(),
+        )
+        self.assertEqual(len(prompts), 3)
+        self.assertIn("What does water turn into when it boils?", prompts[1])
+        self.assertEqual(run["questions"][1]["question"], "What happens to very hot water?")
+        self.assertEqual(run["flags"][0]["action"], "fixed")
+
+    def test_rejected_question_is_never_kept_unchanged(self):
+        run, prompts = self.run_with_verifier(
+            self.flag_q2(None),
+            *[self.accepted() for _ in range(MAX_FIX_ROUNDS)],
+        )
+        self.assertEqual(len(prompts), 1 + MAX_FIX_ROUNDS)
+        self.assertEqual(len(run["questions"]), 1)
+        self.assertEqual(run["flags"][0]["action"], "removed")
+
+    def test_bad_recheck_reply_tries_again_and_keeps_the_game(self):
         run, _ = self.run_with_verifier(
             self.flag_q2(self.GOOD_FIX),
-            {"results": [{"question_number": 1, "supported": False}]},
+            "not json",
+            self.accepted(),
         )
-        self.assertEqual(len(run["questions"]), 1)
-        self.assertEqual(run["flags"][0]["action"], "removed")
-
-    def test_bad_second_check_reply_removes_the_fix_but_keeps_the_game(self):
-        run, _ = self.run_with_verifier(self.flag_q2(self.GOOD_FIX), "not json")
         self.assertEqual(run["step"], DONE)
-        self.assertEqual(len(run["questions"]), 1)
-        self.assertEqual(run["flags"][0]["action"], "removed")
+        self.assertEqual(len(run["questions"]), 2)
+        self.assertEqual(run["flags"][0]["action"], "fixed")
 
-    def test_unusable_fixes_are_removed_without_a_second_check(self):
+    def test_unusable_fixes_are_never_kept(self):
         unusable = [
             None,
             {**self.GOOD_FIX, "source": "Water is made of hydrogen."},  # not in the lesson
@@ -168,13 +227,19 @@ class VerifierFixTests(TestCase):
         ]
         for fix in unusable:
             with self.subTest(fix=fix):
-                run, prompts = self.run_with_verifier(self.flag_q2(fix))
-                self.assertEqual(len(prompts), 1)
+                run, prompts = self.run_with_verifier(
+                    self.flag_q2(fix),
+                    *[self.rejected(fix) for _ in range(MAX_FIX_ROUNDS)],
+                )
+                self.assertEqual(len(prompts), 1 + MAX_FIX_ROUNDS)
                 self.assertEqual(len(run["questions"]), 1)
                 self.assertEqual(run["flags"][0]["action"], "removed")
 
     def test_missing_result_counts_as_unsupported(self):
-        run, _ = self.run_with_verifier({"results": [{"question_number": "1", "supported": True}]})
+        run, _ = self.run_with_verifier(
+            {"results": [{"question_number": "1", "supported": True}]},
+            *[self.rejected() for _ in range(MAX_FIX_ROUNDS)],
+        )
         self.assertEqual(len(run["questions"]), 1)
         self.assertEqual(run["flags"][0]["question_number"], 2)
 

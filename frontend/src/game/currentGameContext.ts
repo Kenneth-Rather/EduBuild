@@ -13,6 +13,7 @@ export type CurrentGame = {
   stage: string // id of the step it's on (or the one that failed)
   data?: GeneratedGame // set when status is 'done'
   gameId?: string // the saved game's ID, set when status is 'done'
+  removedCount?: number
   error?: string // set when status is 'error'
   suggestion?: string // what the teacher can try next, when status is 'error'
 }

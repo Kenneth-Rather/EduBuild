@@ -7,6 +7,7 @@ import Button from '../components/Button'
 import GameStage from '../components/GameStage'
 import QuestionEditor from '../components/QuestionEditor'
 import SharePopup from '../components/SharePopup'
+import { useCurrentGame } from '../game/useCurrentGame'
 import { LEAVE_MESSAGE, useLeaveWarning } from '../game/useLeaveWarning'
 import { useSavedGame } from '../game/useSavedGame'
 import type { GameQuestion } from '../types/questions'
@@ -25,6 +26,11 @@ function GamePage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<GameApiError | null>(null)
   const saved = useSavedGame(id)
+  const { game: justGenerated } = useCurrentGame()
+  const removedCount =
+    justGenerated?.status === 'done' && justGenerated.gameId === id
+      ? (justGenerated.removedCount ?? 0)
+      : 0
 
   useLeaveWarning(unsaved)
 
@@ -81,6 +87,16 @@ function GamePage() {
   return (
     <>
       <h1>{game.name || 'Untitled game'}</h1>
+
+      {removedCount > 0 && (
+        <div role="status" className="form-notice removed-questions-notice">
+          <p>
+            We're sorry. Our agents could not generate enough valid questions
+            for your game. Please try a different lesson plan or add more
+            questions in the Edit tab.
+          </p>
+        </div>
+      )}
 
       <div role="tablist" className="button-row game-tabs">
         <Button

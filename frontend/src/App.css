@@ -50,6 +50,11 @@
   border-radius: 6px;
   background: var(--tint);
 }
+.removed-questions-notice {
+  max-width: 560px;
+  margin: 0 auto 20px;
+  box-sizing: border-box;
+}
 .danger-zone fieldset {
   border-color: #f4c7c3;
 }

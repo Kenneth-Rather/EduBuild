@@ -89,8 +89,8 @@ def run_pipeline(
         return fail(run, "The writer AI's questions were missing parts.")
 
     # Step 3: the verifier AI checks each question against the lesson (FR-8).
-    # Supported questions are kept. For the others it writes a fix, which is
-    # checked again before it's kept. Questions it can't fix are removed.
+    # Supported questions are kept. Rejected ones are rewritten and checked
+    # again, up to MAX_FIX_ROUNDS times. Any still rejected after that are removed.
     move_to(run, CHECKING)
     try:
         run["questions"], run["flags"] = check_questions(lesson_text, questions)
@@ -108,10 +108,17 @@ def run_pipeline(
 FIXED = "fixed"
 REMOVED = "removed"
 DEFAULT_REASON = "The lesson doesn't support this question."
+MAX_FIX_ROUNDS = 3
 
 
 def check_questions(lesson_text, questions):
     """Have the verifier AI check every question. Returns (questions to keep, flags).
+
+    A rejected question is replaced by the verifier's rewrite, which is checked
+    again. If that rewrite is rejected too, or there is no usable rewrite, the
+    verifier is asked for a new one. This repeats up to MAX_FIX_ROUNDS times;
+    questions still not accepted after that are removed. A question the
+    verifier rejected is never kept unchanged, even if a later check accepts it.
 
     Questions keep their order; a fixed question takes the place of the one it
     fixes and is marked "ai_fixed" so the teacher can check it. Each flag says
@@ -120,44 +127,41 @@ def check_questions(lesson_text, questions):
     Raises ValueError, KeyError or TypeError if the verifier's first answer
     isn't in the right format.
     """
-    results = ask_verifier(lesson_text, questions)
+    kept = {}
+    reasons = {}
+    to_check = {n: (q, False) for n, q in enumerate(questions, start=1)}
 
-    # Questions the verifier flagged: their reason and a usable fix (or None).
-    flagged = {}
-    for n, q in enumerate(questions, start=1):
-        result = results.get(n, {})
-        if result.get("supported") is True:
-            continue
-        reason = str(result.get("reason") or "").strip() or DEFAULT_REASON
-        flagged[n] = (reason, usable_fix(lesson_text, q, result.get("fixed_question")))
-
-    # Check the fixes once more. Fixes suggested in this second check are ignored,
-    # so this can't go around forever.
-    fixes = {n: fix for n, (_, fix) in flagged.items() if fix is not None}
-    confirmed = set()
-    if fixes:
-        numbers = list(fixes)
+    for round_number in range(1 + MAX_FIX_ROUNDS):
+        if not to_check:
+            break
+        numbers = list(to_check)
         try:
-            recheck = ask_verifier(lesson_text, [fixes[n] for n in numbers])
+            results = ask_verifier(lesson_text, [to_check[n][0] for n in numbers])
         except (ValueError, KeyError, TypeError):
-            recheck = {}  # can't confirm the fixes, so they're removed below
-        confirmed = {
-            n for i, n in enumerate(numbers, start=1)
-            if recheck.get(i, {}).get("supported") is True
-        }
-
-    kept, flags = [], []
-    for n, q in enumerate(questions, start=1):
-        if n not in flagged:
-            kept.append(q)
+            if round_number == 0:
+                raise
             continue
-        reason, fix = flagged[n]
-        if n in confirmed:
-            kept.append({**fix, "ai_fixed": True, "ai_fix_reason": reason})
-        action = FIXED if n in confirmed else REMOVED
-        flags.append({"question_number": n, "question": q.get("question", ""),
-                      "reason": reason, "action": action})
-    return kept, flags
+
+        still_rejected = {}
+        for i, n in enumerate(numbers, start=1):
+            q, is_fix = to_check[n]
+            result = results.get(i, {})
+            if result.get("supported") is True and (is_fix or round_number == 0):
+                kept[n] = {**q, "ai_fixed": True, "ai_fix_reason": reasons[n]} if is_fix else q
+                continue
+            if n not in reasons:
+                reasons[n] = str(result.get("reason") or "").strip() or DEFAULT_REASON
+            original = questions[n - 1]
+            fix = usable_fix(lesson_text, original, result.get("fixed_question"))
+            still_rejected[n] = (fix, True) if fix is not None else (original, False)
+        to_check = still_rejected
+
+    flags = [
+        {"question_number": n, "question": questions[n - 1].get("question", ""),
+         "reason": reason, "action": FIXED if n in kept else REMOVED}
+        for n, reason in sorted(reasons.items())
+    ]
+    return [kept[n] for n in sorted(kept)], flags
 
 
 def ask_verifier(lesson_text, questions):

@@ -58,6 +58,7 @@ export type GenerationJob = {
   // Set when status is 'done': the saved game's ID, or null if it wasn't
   // saved because it failed its automatic play-test.
   gameId?: string | null;
+  removedCount?: number;
   message?: string; // set when status is 'error'
   suggestion?: string;
 };
@@ -143,6 +144,9 @@ export async function getGenerationJob(jobId: string): Promise<GenerationJob> {
     }
     job.data = { questions: body.questions as GameQuestion[] };
     job.gameId = typeof body.game_id === "string" ? body.game_id : null;
+    const checks = body.checks as { removed?: unknown } | undefined;
+    job.removedCount =
+      typeof checks?.removed === "number" ? checks.removed : 0;
   }
   return job;
 }

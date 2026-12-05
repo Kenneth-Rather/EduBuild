@@ -169,6 +169,16 @@ def save_if_passed(settings, questions, report):
     """
     if report.get("status") != "PASS":
         return None
+    existing_game_id = settings.get("existing_game_id")
+    if existing_game_id:
+        version = store.save_new_version(
+            existing_game_id,
+            settings["teacher_id"],
+            questions,
+            playtest_id=report.get("playtest_id"),
+            settings=settings,
+        )
+        return existing_game_id if version is not None else None
     return store.save_game(
         settings["teacher_id"], settings, questions, playtest_id=report.get("playtest_id")
     )
@@ -195,6 +205,17 @@ async def start_generation_job(request: Request):
     except RequestError as error:
         return error_response(str(error), 400, error.suggestion)
 
+    existing_game_id = payload.get("existing_game_id")
+    if existing_game_id:
+        if not isinstance(existing_game_id, str) or not store.owns_game(
+            existing_game_id, teacher["id"]
+        ):
+            return error_response(
+                "We couldn't find this game in your library.",
+                404,
+                "Refresh My Games and try regenerating a game you own.",
+            )
+        settings["existing_game_id"] = existing_game_id
     settings["username"] = teacher["email"]
     settings["teacher_id"] = teacher["id"]
     job_id = jobs.create_job()
@@ -276,12 +297,19 @@ def run_generation_job(job_id, text, uploads, settings):
             title=settings["game_name"],
             questions=questions,
         )
+        game_id = save_if_passed(settings, questions, report)
+        if report.get("status") == "PASS" and settings.get("existing_game_id") and game_id is None:
+            return jobs.fail(
+                job_id,
+                "This game is no longer available in your library.",
+                "Refresh My Games and try again.",
+            )
         jobs.finish(
             job_id,
             questions,
             playtest_id=report["playtest_id"],
             playtest_status=report["status"],
-            game_id=save_if_passed(settings, questions, report),
+            game_id=game_id,
             checks=count_flags(flags),
         )
     except Exception as error:  # never leave the page spinning forever

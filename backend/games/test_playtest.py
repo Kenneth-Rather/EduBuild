@@ -113,6 +113,14 @@ class PlaytestReportTests(unittest.TestCase):
     def test_invalid_report_id_is_not_read_as_a_path(self):
         self.assertIsNone(playtest.read_report("..\\..\\db.sqlite3"))
 
+    def test_completion_checks_allow_valid_saved_questions_to_remain_unused(self):
+        saved = {f"Question {number}" for number in range(1, 30)}
+        played = {f"Question {number}" for number in range(1, 23)}
+
+        self.assertTrue(playtest._played_questions_are_saved(played, saved))
+        self.assertFalse(playtest._played_questions_are_saved(played | {"Unknown"}, saved))
+        self.assertFalse(playtest._played_questions_are_saved(set(), saved))
+
     @unittest.skipUnless(
         chromium_installed(),
         "Install headless Chromium with `python -m playwright install chromium`.",
@@ -155,6 +163,36 @@ class PlaytestReportTests(unittest.TestCase):
         self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "video"))
         self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "start"))
         self.assertIsNotNone(playtest.read_artifact(report["playtest_id"], "end"))
+
+    @unittest.skipUnless(
+        chromium_installed(),
+        "Install headless Chromium with `python -m playwright install chromium`.",
+    )
+    def test_battle_can_finish_with_saved_questions_left_unused(self):
+        questions = [
+            {
+                **BATTLE_QUESTIONS[0],
+                "question": f"Question {number}: what does water become when it freezes?",
+                "source": f"Lesson source {number}: water freezes into ice.",
+            }
+            for number in range(1, 30)
+        ]
+
+        report = playtest.run_playtest(
+            playtest_id="e1b54cefa7b74a13a08fd0d812caf3de",
+            template_id="monster-battle",
+            title="Long water battle",
+            questions=questions,
+        )
+
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(
+            next(
+                check["passed"]
+                for check in report["checks"]
+                if check["name"] == "battle_game_completed"
+            )
+        )
 
 
 if __name__ == "__main__":

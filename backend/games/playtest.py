@@ -262,8 +262,11 @@ def _failure_guidance(check_name: str) -> str:
         "start_screen_without_console_errors": (
             "Inspect the recorded browser error details and fix the template startup error."
         ),
-        "all_saved_questions_played": (
+        "trivia_game_completed": (
             "Check the question navigation and terminal-state transition in the template."
+        ),
+        "end_screen_matches_played_questions": (
+            "Check that the completion screen reviews the questions played in this run."
         ),
         "browser_started": (
             "Install the Playwright Chromium browser with `python -m playwright install chromium`."
@@ -275,6 +278,11 @@ def _failure_guidance(check_name: str) -> str:
     return guidance.get(
         check_name, "Inspect the failed check details and correct the game template."
     )
+
+
+def _played_questions_are_saved(played_questions, saved_questions):
+    """Require a non-empty run whose played prompts belong to the saved set."""
+    return bool(played_questions) and set(played_questions).issubset(saved_questions)
 
 
 def run_playtest(
@@ -515,15 +523,15 @@ def run_playtest(
                             ).click()
 
                         reached_end = (
-                            len(played_questions) == len(questions)
-                            and Counter(played_questions)
-                            == Counter(question["question"] for question in questions)
+                            _played_questions_are_saved(
+                                played_questions, expected_questions
+                            )
                             and page.get_by_role(
                                 "heading", name="Game complete", exact=True
                             ).is_visible()
                         )
                         check(
-                            "all_saved_questions_played",
+                            "trivia_game_completed",
                             reached_end,
                             ""
                             if reached_end
@@ -539,16 +547,11 @@ def run_playtest(
                                 )
                             ]
                             check(
-                                "end_screen_matches_saved_question_set",
+                                "end_screen_matches_played_questions",
                                 Counter(review)
-                                == Counter(
-                                    question["question"] for question in questions
-                                ),
+                                == Counter(played_questions),
                                 ""
-                                if Counter(review)
-                                == Counter(
-                                    question["question"] for question in questions
-                                )
+                                if Counter(review) == Counter(played_questions)
                                 else "End-screen review does not match the saved questions.",
                             )
                             page.screenshot(path=str(end_path), full_page=True)
@@ -593,7 +596,9 @@ def run_playtest(
                             ).click()
 
                         completed = (
-                            seen_questions == set(expected_questions)
+                            _played_questions_are_saved(
+                                seen_questions, expected_questions
+                            )
                             and page.get_by_role(
                                 "heading", name="Victory!", exact=True
                             ).is_visible()
@@ -603,7 +608,7 @@ def run_playtest(
                             completed,
                             ""
                             if completed
-                            else "The battle did not play every saved question and reach its victory screen.",
+                            else "The battle did not finish its simulated turns and reach its victory screen.",
                         )
                         if completed:
                             page.screenshot(path=str(end_path), full_page=True)

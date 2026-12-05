@@ -105,13 +105,33 @@ It also accepts a multipart `.txt` upload with the same `file`, `grade`,
 shape remains `{ "status": "success", "questions": [...] }`; failures return
 `{ "status": "error", "message": "..." }`.
 
-Game records continue to be stored in `db.sqlite3` in the existing
-`games_gamerecord` table.
+Passed games are stored in `db.sqlite3` as a game, numbered versions, and
+questions for each version. The older `games_gamerecord` table remains for
+compatibility; the teacher library uses `games_game`, `games_version`, and
+`games_question`.
+
+## Regenerate and restore games
+
+On a saved game's page, choose **Regenerate**, upload the lesson again, and
+choose the updated settings. The backend generates and play-tests the new
+questions before saving them as the next version of that same game. A failed
+playtest leaves the saved version unchanged. The page's **Version history**
+section lets the teacher view an earlier version or restore it; restoring runs
+the playtest again and creates another version rather than deleting history.
+
+## Publish or turn off a game link
+
+On the game's page, choose **Share**. The share link includes the game's
+random ID. The **Share link is on/off** switch controls whether people without
+the teacher's login can open it. Turning the link off does not delete the game
+or its history; turning it back on makes the same link available again. A
+student opening a disabled link sees the unavailable-game page.
 
 ## Headless browser playtests
 
 Every successful generation job and one-shot generation runs an automated
-headless Chromium playtest after its questions have been created. This does
+headless Chromium playtest after its questions have been created. Regenerated
+and restored versions use the same test. This does
 not require editing or starting the frontend. The backend renders a small
 browser test harness for the registered game template, opens its start screen,
 and plays through the saved questions using their answer keys.
@@ -121,10 +141,12 @@ automatically for the corresponding game genre). The checker verifies that:
 
 - The start screen loads without uncaught browser console or page errors.
 - Trivia: every displayed question and its choices match the saved question
-  set, the answer advances the game, and every saved question appears on the
-  completion screen.
+  set, the answer advances the game, and the completion screen matches the
+  questions actually played.
 - Monster Battle: generated multiple-choice and typed questions are valid,
-  every saved question is exercised, and the five-wave battle reaches victory.
+  each simulated question matches the saved set, and the five-wave battle
+  reaches victory. Unused saved questions are allowed because the simulated
+  battle has a fixed number of turns.
 - A demo video and start/end screenshots are saved when Chromium is available.
 
 The result is `PASS` only if all checks pass. Otherwise it is `FAIL`, and the

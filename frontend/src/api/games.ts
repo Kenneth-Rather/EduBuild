@@ -20,6 +20,7 @@ export type NewGame = {
   name: string; // shown as the game's title
   numQuestions: number; // trivia only
   files: File[];
+  existingGameId?: string;
 };
 
 // Used in the Generating page's URL until the game is saved and has a real ID.
@@ -74,10 +75,15 @@ export type SavedGame = {
   createdAt: string; // ISO date and time
   version: number;
   questions: GameQuestion[];
-};
+  isPublished: boolean;
+}
 
 // One row of the library: a saved game without its questions.
 export type GameSummary = Omit<SavedGame, "version" | "questions"> & {
+  questionCount: number;
+};
+
+export type GameVersionSummary = Omit<SavedGame, "questions" | "isPublished"> & {
   questionCount: number;
 };
 
@@ -104,6 +110,9 @@ export async function startGenerationJob(
     form.append("num_questions", String(game.numQuestions));
   }
   form.append("name", game.name);
+  if (game.existingGameId) {
+    form.append("existing_game_id", game.existingGameId);
+  }
 
   const body = await requestJson(`${API_URL}/api/generation-jobs/`, {
     method: "POST",
@@ -171,6 +180,57 @@ export async function fetchGame(gameId: string): Promise<SavedGame> {
   return toSavedGame(body);
 }
 
+export async function listGameVersions(
+  gameId: string,
+): Promise<GameVersionSummary[]> {
+  const body = await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}/versions`,
+  );
+  if (!Array.isArray(body.versions)) {
+    throw new GameApiError("The server sent back an unexpected answer.", TRY_AGAIN);
+  }
+  return (body.versions as Record<string, unknown>[]).map((version) => ({
+    ...toGameBasics(version),
+    version: Number(version.number),
+    questionCount: Number(version.question_count ?? 0),
+  }));
+}
+
+export async function fetchGameVersion(
+  gameId: string,
+  version: number,
+): Promise<SavedGame> {
+  const body = await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}/versions/${version}`,
+  );
+  return toSavedGame(body);
+}
+
+export async function restoreGameVersion(
+  gameId: string,
+  version: number,
+): Promise<SavedGame> {
+  const body = await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}/versions/${version}/restore`,
+    { method: "POST" },
+  );
+  return toSavedGame(body);
+}
+
+export async function setGamePublished(
+  gameId: string,
+  published: boolean,
+): Promise<void> {
+  await requestJson(
+    `${API_URL}/api/games/${encodeURIComponent(gameId)}/publication`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published }),
+    },
+  );
+}
+
 // Saves the teacher's edited questions as the game's next version. The backend
 // play-tests them first and refuses (with a message) if the test fails.
 export async function saveQuestions(
@@ -217,6 +277,7 @@ function toGameBasics(game: Record<string, unknown>) {
     grade: String(game.grade ?? ""),
     difficulty: String(game.difficulty ?? ""),
     createdAt: String(game.created_at ?? ""),
+    isPublished: game.is_published === true || game.is_published === 1,
   };
 }
 

@@ -1,5 +1,6 @@
 """Tests for saved games: games/store.py and GET /api/games."""
 
+from contextlib import closing
 import tempfile
 import time
 import unittest
@@ -90,6 +91,109 @@ class StoreTests(StoreTestCase):
     def test_tables_can_be_created_twice(self):
         store.initialize_game_tables()  # the server does this on every start
 
+    def test_existing_game_schema_is_migrated_without_losing_versions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.sqlite3"
+            with patch.object(database, "DATABASE_PATH", path):
+                database.initialize_database()
+                with closing(database.connect()) as connection:
+                    with connection:
+                        connection.execute(
+                            """
+                            INSERT INTO teachers (name, email, password_hash, created_at)
+                            VALUES ('Mia', 'legacy@example.com', 'hash', '2026-01-01')
+                            """
+                        )
+                        connection.executescript(
+                            """
+                            CREATE TABLE games_game (
+                                id TEXT PRIMARY KEY,
+                                teacher_id INTEGER NOT NULL REFERENCES teachers(id),
+                                name TEXT NOT NULL,
+                                genre TEXT NOT NULL,
+                                template_id TEXT NOT NULL,
+                                grade TEXT,
+                                difficulty TEXT,
+                                created_at TEXT NOT NULL
+                            );
+                            CREATE TABLE games_version (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                game_id TEXT NOT NULL REFERENCES games_game(id),
+                                number INTEGER NOT NULL,
+                                playtest_id TEXT,
+                                created_at TEXT NOT NULL,
+                                UNIQUE (game_id, number)
+                            );
+                            CREATE TABLE games_question (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                version_id INTEGER NOT NULL REFERENCES games_version(id),
+                                position INTEGER NOT NULL,
+                                type TEXT NOT NULL,
+                                question TEXT NOT NULL,
+                                question_json TEXT NOT NULL
+                            );
+                            INSERT INTO games_game
+                                (id, teacher_id, name, genre, template_id, grade, difficulty, created_at)
+                            VALUES
+                                ('legacy-game', 1, 'Legacy quiz', 'Trivia', 'trivia', '4', 'Easy', '2026-01-01');
+                            INSERT INTO games_version (game_id, number, created_at)
+                            VALUES ('legacy-game', 1, '2026-01-01');
+                            """
+                        )
+
+                store.initialize_game_tables()
+                legacy_game = store.get_game("legacy-game")
+
+        self.assertEqual(legacy_game["name"], "Legacy quiz")
+        self.assertEqual(legacy_game["version"], 1)
+        self.assertTrue(legacy_game["is_published"])
+
+    def test_each_version_keeps_its_own_settings(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+        updated_settings = {
+            "game_name": "Water Battle",
+            "genre": "Monster Battle",
+            "template_id": "monster-battle",
+            "grade": "5",
+            "difficulty": "Hard",
+        }
+
+        number = store.save_new_version(
+            game_id, self.teacher_id, MIXED_QUESTIONS, settings=updated_settings
+        )
+
+        self.assertEqual(number, 2)
+        self.assertEqual(store.get_version(game_id, 1)["name"], "Water Quiz")
+        self.assertEqual(store.get_version(game_id, 1)["genre"], "Trivia")
+        latest = store.get_game(game_id)
+        self.assertEqual(latest["name"], "Water Battle")
+        self.assertEqual(latest["genre"], "Monster Battle")
+        self.assertEqual(latest["grade"], "5")
+        self.assertEqual(latest["difficulty"], "Hard")
+        self.assertEqual(store.get_version(game_id, 1)["questions"], QUESTIONS)
+        self.assertEqual(store.get_version(game_id, 2)["questions"], MIXED_QUESTIONS)
+
+    def test_publication_can_be_turned_off_and_back_on(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS, "passed")
+
+        self.assertEqual(store.set_published(game_id, self.teacher_id, False), "updated")
+        self.assertFalse(store.get_game(game_id)["is_published"])
+        self.assertEqual(store.set_published(game_id, self.teacher_id, True), "updated")
+        self.assertTrue(store.get_game(game_id)["is_published"])
+
+    def test_publication_cannot_be_enabled_for_a_failed_version(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS)
+        with closing(database.connect()) as connection:
+            with connection:
+                connection.execute(
+                    "UPDATE games_version SET playtest_status = 'FAIL' WHERE game_id = ?",
+                    (game_id,),
+                )
+
+        self.assertEqual(
+            store.set_published(game_id, self.teacher_id, True), "not_tested"
+        )
+
 
 class LibraryRouteTests(StoreTestCase):
     def setUp(self):
@@ -109,6 +213,64 @@ class LibraryRouteTests(StoreTestCase):
             response = student.get(f"/api/games/{game_id}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["game"]["questions"], QUESTIONS)
+
+    def test_turning_off_publication_blocks_students_but_not_the_owner(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS, "passed")
+
+        response = self.client.put(
+            f"/api/games/{game_id}/publication", json={"published": False}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(f"/api/games/{game_id}").status_code, 200)
+        with TestClient(app) as student:
+            unavailable = student.get(f"/api/games/{game_id}")
+        self.assertEqual(unavailable.status_code, 404)
+        self.assertEqual(unavailable.json()["message"], "This game isn't available.")
+
+        enabled = self.client.put(
+            f"/api/games/{game_id}/publication", json={"published": True}
+        )
+        self.assertEqual(enabled.status_code, 200)
+        with TestClient(app) as student:
+            available = student.get(f"/api/games/{game_id}")
+        self.assertEqual(available.status_code, 200)
+
+    def test_only_the_owner_can_change_publication(self):
+        theirs = store.save_game(make_teacher("someone@example.com"), settings(), QUESTIONS)
+
+        response = self.client.put(
+            f"/api/games/{theirs}/publication", json={"published": False}
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(store.get_game(theirs)["is_published"])
+
+    def test_teacher_can_view_and_restore_an_earlier_version(self):
+        game_id = store.save_game(self.teacher_id, settings(), QUESTIONS, "passed-v1")
+        store.save_new_version(
+            game_id,
+            self.teacher_id,
+            MIXED_QUESTIONS,
+            playtest_id="passed-v2",
+            settings={**settings(), "game_name": "Updated Water Quiz"},
+        )
+
+        versions = self.client.get(f"/api/games/{game_id}/versions")
+        self.assertEqual([v["number"] for v in versions.json()["versions"]], [2, 1])
+        old_version = self.client.get(f"/api/games/{game_id}/versions/1")
+        self.assertEqual(old_version.status_code, 200)
+        self.assertEqual(old_version.json()["game"]["questions"], QUESTIONS)
+
+        with patch(
+            "games.library_routes.run_playtest", return_value=PASS
+        ) as playtest:
+            restored = self.client.post(f"/api/games/{game_id}/versions/1/restore")
+
+        self.assertEqual(restored.status_code, 200)
+        playtest.assert_called_once()
+        self.assertEqual(restored.json()["game"]["version"], 3)
+        self.assertEqual(restored.json()["game"]["questions"], QUESTIONS)
+        self.assertEqual(store.get_version(game_id, 2)["questions"], MIXED_QUESTIONS)
 
     def test_missing_game_is_404_with_a_suggestion(self):
         response = self.client.get("/api/games/nope")

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 import database
 from accounts import services
-from games import jobs
+from games import jobs, store
 from games.tests import QUESTIONS, TEACHER_EMAIL, TEACHER_PASSWORD
 from main import app
 from pipeline.stages import CHECKING, READING, WRITING_QUESTIONS
@@ -29,8 +29,8 @@ class GenerationJobTests(unittest.TestCase):
         database.initialize_database()
         cls.client_context = TestClient(app)
         cls.client = cls.client_context.__enter__()
-        teacher_id = services.register_teacher("Mia", TEACHER_EMAIL, TEACHER_PASSWORD)
-        services.verify_email_token(services.create_verification_token(teacher_id))
+        cls.teacher_id = services.register_teacher("Mia", TEACHER_EMAIL, TEACHER_PASSWORD)
+        services.verify_email_token(services.create_verification_token(cls.teacher_id))
         cls.client.post(
             "/api/auth/login/",
             json={"email": TEACHER_EMAIL, "password": TEACHER_PASSWORD},
@@ -181,6 +181,85 @@ class GenerationJobTests(unittest.TestCase):
 
         self.assertEqual(generate.call_args.args[3], 30)
         self.assertEqual(generate.call_args.kwargs["genre"], "Monster Battle")
+
+    def test_regeneration_saves_a_tested_version_to_the_existing_game(self):
+        game_id = store.save_game(
+            self.teacher_id,
+            {
+                "game_name": "Bees",
+                "genre": "Trivia",
+                "template_id": "trivia",
+                "grade": "3",
+                "difficulty": "Easy",
+            },
+            QUESTIONS,
+            playtest_id="initial-pass",
+        )
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ), patch(
+            "games.routes.run_playtest",
+            return_value={"playtest_id": "regeneration-pass", "status": "PASS"},
+        ):
+            _, body = self.start(
+                data={
+                    "existing_game_id": game_id,
+                    "name": "Bees - Grade 5",
+                    "genre": "Trivia",
+                    "grade": "5",
+                    "difficulty": "Hard",
+                    "num_questions": "5",
+                },
+                files={"files": ("bees.txt", b"Bees make honey.", "text/plain")},
+            )
+            job = self.wait_until_finished(body["job_id"])
+
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(job["game_id"], game_id)
+        latest = store.get_game(game_id)
+        self.assertEqual(latest["version"], 2)
+        self.assertEqual(latest["name"], "Bees - Grade 5")
+        self.assertEqual(latest["grade"], "5")
+        self.assertEqual(latest["difficulty"], "Hard")
+        self.assertEqual(store.get_version(game_id, 1)["grade"], "3")
+
+    def test_regeneration_requires_a_game_owned_by_the_teacher(self):
+        response, body = self.start(
+            json={"existing_game_id": "not-your-game", "text": "Bees make honey."}
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(body["status"], "error")
+
+    def test_failed_regeneration_leaves_the_current_version_unchanged(self):
+        game_id = store.save_game(
+            self.teacher_id,
+            {
+                "game_name": "Bees",
+                "genre": "Trivia",
+                "template_id": "trivia",
+                "grade": "3",
+                "difficulty": "Easy",
+            },
+            QUESTIONS,
+            playtest_id="initial-pass",
+        )
+        with patch(
+            "games.routes.generate_trivia_questions", return_value=(QUESTIONS, None)
+        ), patch(
+            "games.routes.run_playtest",
+            return_value={"playtest_id": "regeneration-fail", "status": "FAIL"},
+        ):
+            _, body = self.start(
+                data={"existing_game_id": game_id, "name": "New title"},
+                files={"files": ("bees.txt", b"Bees make honey.", "text/plain")},
+            )
+            job = self.wait_until_finished(body["job_id"])
+
+        self.assertEqual(job["playtest_status"], "FAIL")
+        self.assertIsNone(job["game_id"])
+        self.assertEqual(store.get_game(game_id)["version"], 1)
+        self.assertEqual(store.get_game(game_id)["name"], "Bees")
 
     def test_unknown_genre_is_refused(self):
         response, body = self.start(json={"text": "Bees.", "genre": "Racing"})

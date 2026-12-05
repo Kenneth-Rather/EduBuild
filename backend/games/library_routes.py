@@ -4,6 +4,9 @@ GET    /api/games        the logged-in teacher's games, newest first (no questio
 GET    /api/games/<id>   one game with its questions (no login: students use this)
 DELETE /api/games/<id>   delete one of the logged-in teacher's games
 PUT    /api/games/<id>/questions   save edited questions as the game's next version
+GET    /api/games/<id>/versions   list the logged-in teacher's versions
+POST   /api/games/<id>/versions/<number>/restore   restore a version as a new version
+PUT    /api/games/<id>/publication   turn the share link on or off
 """
 
 from uuid import uuid4
@@ -39,7 +42,7 @@ async def list_games(request: Request):
 
 
 @router.get("/games/{game_id}")
-async def get_game(game_id: str):
+async def get_game(game_id: str, request: Request):
     game = store.get_game(game_id)
     if game is None:
         return error_response(
@@ -47,7 +50,103 @@ async def get_game(game_id: str):
             404,
             "Check the link, or ask your teacher for a new one.",
         )
+    teacher = current_teacher(request)
+    if not game["is_published"] and (
+        teacher is None or not store.owns_game(game_id, teacher["id"])
+    ):
+        return error_response("This game isn't available.", 404)
     return {"status": "success", "game": game}
+
+
+@router.get("/games/{game_id}/versions")
+async def list_game_versions(game_id: str, request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return not_logged_in()
+    versions = store.list_versions(game_id, teacher["id"])
+    if not versions:
+        return error_response(
+            "We couldn't find this game in your library.",
+            404,
+            "Refresh My Games to see your current list.",
+        )
+    return {"status": "success", "versions": versions}
+
+
+@router.get("/games/{game_id}/versions/{version_number}")
+async def get_game_version(game_id: str, version_number: int, request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return not_logged_in()
+    if not store.owns_game(game_id, teacher["id"]):
+        return error_response("We couldn't find this game in your library.", 404)
+    version = store.get_version(game_id, version_number)
+    if version is None:
+        return error_response("We couldn't find that game version.", 404)
+    return {"status": "success", "game": version}
+
+
+@router.post("/games/{game_id}/versions/{version_number}/restore")
+async def restore_game_version(
+    game_id: str, version_number: int, request: Request
+):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return not_logged_in()
+    if not store.owns_game(game_id, teacher["id"]):
+        return error_response("We couldn't find this game in your library.", 404)
+    version = store.get_version(game_id, version_number)
+    if version is None:
+        return error_response("We couldn't find that game version.", 404)
+
+    report = await run_in_threadpool(
+        run_playtest,
+        playtest_id=uuid4().hex,
+        template_id=version["template_id"],
+        title=version["name"],
+        questions=version["questions"],
+    )
+    if report.get("status") != "PASS":
+        return error_response(
+            "That version did not pass its automatic test, so it wasn't restored.",
+            422,
+            "Choose another version or review its questions before restoring it.",
+        )
+
+    saved_version = store.save_new_version(
+        game_id,
+        teacher["id"],
+        version["questions"],
+        playtest_id=report.get("playtest_id"),
+        settings=version,
+    )
+    if saved_version is None:
+        return error_response("We couldn't find this game in your library.", 404)
+    return {"status": "success", "game": store.get_game(game_id)}
+
+
+@router.put("/games/{game_id}/publication")
+async def update_game_publication(game_id: str, request: Request):
+    teacher = current_teacher(request)
+    if teacher is None:
+        return not_logged_in()
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    published = body.get("published") if isinstance(body, dict) else None
+    if not isinstance(published, bool):
+        return error_response("Choose whether the game link should be on or off.", 400)
+
+    result = store.set_published(game_id, teacher["id"], published)
+    if result == "not_found":
+        return error_response("We couldn't find this game in your library.", 404)
+    if result == "not_tested":
+        return error_response(
+            "Only a game that passes its automatic test can be published.",
+            422,
+        )
+    return {"status": "success", "is_published": published}
 
 
 @router.put("/games/{game_id}/questions")

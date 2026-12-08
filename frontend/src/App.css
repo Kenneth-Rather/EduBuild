@@ -99,6 +99,32 @@
 .game-actions {
   margin-top: 24px;
 }
+.game-version-history {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 48px;
+}
+.game-version-history h2 {
+  margin: 0 0 4px;
+}
+.page-form.regenerate-form {
+  margin-top: 56px;
+}
+button.link-button,
+button.link-button:hover {
+  padding: 0;
+  font-weight: inherit;
+  color: var(--link);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.link-button:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
 /* The share link and its buttons. */
 [aria-label='Share game'] {
   display: flex;

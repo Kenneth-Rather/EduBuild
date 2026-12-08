@@ -313,6 +313,7 @@ function GamePage() {
               Version {version.version} · {version.questionCount} questions
             </span>
             <Button
+              className="link-button"
               onClick={() => void handleViewVersion(version.version)}
               disabled={loadingVersion !== null || restoringVersion !== null}
             >
@@ -320,6 +321,7 @@ function GamePage() {
             </Button>
             {version.version !== game.version && (
               <Button
+                className="link-button"
                 onClick={() => void handleRestoreVersion(version.version)}
                 disabled={loadingVersion !== null || restoringVersion !== null}
               >
@@ -389,7 +391,7 @@ function RegenerateForm({
   }
 
   return (
-    <form className="page-form" onSubmit={submit}>
+    <form className="page-form regenerate-form" onSubmit={submit}>
       <h2>Regenerate this game</h2>
       <p>
         Upload the lesson again and choose new settings. The current version

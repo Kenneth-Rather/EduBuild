@@ -9,9 +9,9 @@ function Landing() {
   const { isLoggedIn } = useAuth()
 
   return (
-    <>
+    <section className="landing">
       <h1>EduBuild</h1>
-      <p>Your all-in-one student engagement tool</p>
+      <p className="landing-tagline">Your all-in-one student engagement tool</p>
       <p className="landing-start">
         <Link
           to={isLoggedIn ? '/dashboard' : '/login'}
@@ -20,7 +20,7 @@ function Landing() {
           {isLoggedIn ? 'Go to My Games' : 'Get Started'}
         </Link>
       </p>
-    </>
+    </section>
   )
 }
 

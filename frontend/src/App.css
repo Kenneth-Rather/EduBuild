@@ -108,6 +108,38 @@
   margin-top: 16px;
 }
 
+main {
+  flex: 1;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(249, 199, 79, 0.28), transparent 38%),
+    radial-gradient(circle at 100% 100%, rgba(77, 150, 255, 0.14), transparent 42%),
+    linear-gradient(160deg, #eef6f1 0%, #fdfaf2 100%);
+}
+.landing {
+  padding-top: 16px;
+}
+.landing h1 {
+  display: inline-block;
+  margin-bottom: 12px;
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  @media (max-width: 1024px) {
+    font-size: 48px;
+  }
+  background: linear-gradient(90deg, var(--forest), var(--green) 60%, #2f6f9f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.landing-tagline {
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--forest);
+  @media (max-width: 1024px) {
+    font-size: 20px;
+  }
+}
 .landing-start {
   margin-top: 28px;
 }

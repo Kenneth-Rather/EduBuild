@@ -51,6 +51,7 @@
 .trivia .trivia-score {
   margin-bottom: 8px;
   font-size: 40px;
+  line-height: 1.25;
   font-weight: 700;
   color: var(--text-h);
 }
@@ -332,9 +333,7 @@
   text-shadow: 0 2px 8px rgba(245, 179, 1, 0.45);
 }
 .trivia-score-number {
-  display: inline-block;
-  min-width: 1.2em;
-  contain: layout paint;
+  font-variant-numeric: tabular-nums;
 }
 .trivia .trivia-end-message {
   will-change: transform, opacity;

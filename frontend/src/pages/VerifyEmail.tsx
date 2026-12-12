@@ -1,3 +1,5 @@
+//uses react-router (open-source)
+
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AuthError, verifyEmail } from '../api/auth'

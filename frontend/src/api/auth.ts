@@ -1,3 +1,5 @@
+//From scratch 
+
 import { API_URL } from './client'
 
 export class AuthError extends Error {}

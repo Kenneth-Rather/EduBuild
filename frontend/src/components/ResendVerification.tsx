@@ -1,3 +1,5 @@
+//React hooks
+
 import { useState } from 'react'
 import { AuthError, resendVerification } from '../api/auth'
 import Button from './Button'

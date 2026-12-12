@@ -1,3 +1,5 @@
+//uses react-router (open-source)
+
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AuthError, resetPassword } from '../api/auth'

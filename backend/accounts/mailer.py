@@ -1,3 +1,5 @@
+"""Made by Mia"""
+
 import logging
 import os
 import smtplib

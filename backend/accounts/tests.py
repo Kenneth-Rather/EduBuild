@@ -1,3 +1,6 @@
+"""Tests for account setup. Makes sure that registration, login, email verification, 
+password reset and account settings works. Made by Mia"""
+
 import sqlite3
 import tempfile
 import unittest

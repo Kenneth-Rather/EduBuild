@@ -1,3 +1,5 @@
+//uses react-router (open-source)
+
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { register } from '../api/auth'

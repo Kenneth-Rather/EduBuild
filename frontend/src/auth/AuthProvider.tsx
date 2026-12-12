@@ -1,3 +1,5 @@
+//React hooks
+
 import { useEffect, useState, type ReactNode } from 'react'
 import { fetchCurrentTeacher, logout, type Teacher } from '../api/auth'
 import { AuthContext } from './authContext'

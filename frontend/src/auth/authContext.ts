@@ -1,3 +1,5 @@
+//React context
+
 import { createContext } from 'react'
 import type { Teacher } from '../api/auth'
 

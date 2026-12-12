@@ -1,5 +1,5 @@
 
-"""EduBuild outside source, handles the autherication routes"""
+"""EduBuild and outside libraries, handles the authentication routes"""
 
 import os
 

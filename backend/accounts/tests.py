@@ -1,5 +1,5 @@
 
-"""EduBuild and outside source, handles the authentication tests"""
+"""EduBuild and outside libraries, handles the authentication tests"""
 
 import sqlite3
 import tempfile

@@ -1,6 +1,5 @@
 
-"""came from outside source made use of FastAPI mailer functionality"""
-"""builds the verification and password reset emails"""
+"""EduBuild and outside libraries builds the verification and password reset emails"""
 
 import logging
 import os

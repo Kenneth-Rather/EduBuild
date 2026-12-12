@@ -1,4 +1,4 @@
-"""Headless browser playtests for backend-supported game templates."""
+"""Dylan, Headless browser playtests for backend-supported game templates."""
 
 import json
 import os

@@ -1,4 +1,4 @@
-"""Business logic for turning uploaded lesson text into game questions.
+"""Outside source, Business logic for turning uploaded lesson text into game questions.
 
 This connects the API layer to the AI pipeline (the orchestrator in backend/pipeline).
 """

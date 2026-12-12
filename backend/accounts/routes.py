@@ -1,3 +1,5 @@
+"""Dylan and outside source, handles the autherication routes"""
+
 import os
 
 from fastapi import APIRouter, BackgroundTasks, Request

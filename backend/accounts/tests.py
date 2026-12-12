@@ -1,3 +1,4 @@
+"""Dylan and outside source, handles the authentication tests"""
 import sqlite3
 import tempfile
 import unittest

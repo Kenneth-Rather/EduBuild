@@ -1,3 +1,5 @@
+"""Dylan and outside source, handles the authentication services"""
+
 import base64
 import hashlib
 import hmac

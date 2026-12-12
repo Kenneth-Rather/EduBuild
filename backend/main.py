@@ -1,4 +1,5 @@
-"""FastAPI application for the EduBuild backend."""
+"""Dylan, starts the FastAPI server, and intializes the database and game tables
+when the server starts it allows the frontend to interact with the backend."""
 
 from contextlib import asynccontextmanager
 

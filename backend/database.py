@@ -1,5 +1,5 @@
 
-"""Dylan, opens the SQLite connections and creates the basic tables 
+"""Edubuild, opens the SQLite connections and creates the basic tables 
 for teachers, sessions, emails, etc. and also has a helper for recording a game"""
 
 import sqlite3

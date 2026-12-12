@@ -1,5 +1,6 @@
 
-"""Made by Dylan and Mia"""
+"""came from outside source made use of FastAPI mailer functionality"""
+"""builds the verification and password reset emails"""
 
 import base64
 import hashlib

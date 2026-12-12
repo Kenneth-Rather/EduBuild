@@ -1,5 +1,5 @@
 
-"""Dylan, Mia and outside source, handles the autherication routes"""
+"""EduBuild outside source, handles the autherication routes"""
 
 import os
 

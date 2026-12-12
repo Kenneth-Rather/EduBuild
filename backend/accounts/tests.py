@@ -1,5 +1,5 @@
 
-"""Dylan, Mia and outside source, handles the authentication tests"""
+"""EduBuild and outside source, handles the authentication tests"""
 
 import sqlite3
 import tempfile

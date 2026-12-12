@@ -1,4 +1,4 @@
-"""Dylan, Tests for saved games: games/store.py and GET /api/games."""
+"""From scratch by the EduBuild team for CS 425. Tests for saved games: games/store.py and GET /api/games."""
 
 from contextlib import closing
 import tempfile

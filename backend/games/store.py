@@ -1,4 +1,4 @@
-"""Outside source, Saved games: each game, its versions, and each version's questions.
+"""From scratch by the EduBuild team for CS 425. Saved games: each game, its versions, and each version's questions.
 
 Tables follow the PA3 ERD (Game -> Version -> Question), so edits (FR-12)
 and version history (FR-14) can add a new version instead of changing the schema.

@@ -1,4 +1,4 @@
-"""Dylan, and outside source, HTTP routes for saved games.
+"""From scratch by the EduBuild team for CS 425. HTTP routes for saved games.
 
 """
 

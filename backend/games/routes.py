@@ -1,4 +1,4 @@
-"""Dylan and outside source, HTTP routes for game generation.
+"""EduBuild and outside source, HTTP routes for game generation.
 """
 
 from fastapi import APIRouter, Request

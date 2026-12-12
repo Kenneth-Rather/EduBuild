@@ -1,4 +1,4 @@
-"""Dylan, and outside source Tests for reading lesson files (PDF, scanned PDF, Word, PowerPoint, text)."""
+"""Edubuild, and outside source Tests for reading lesson files (PDF, scanned PDF, Word, PowerPoint, text)."""
 
 import io
 import tempfile

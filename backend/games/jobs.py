@@ -1,4 +1,4 @@
-"""Dylan and outside source, tracks games being generated, so the website can show which stage each is on.
+"""Edubuild and outside source, tracks games being generated, so the website can show which stage each is on.
 
 """
 

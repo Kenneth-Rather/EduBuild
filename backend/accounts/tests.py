@@ -1,5 +1,5 @@
-"""Tests for account setup. Makes sure that registration, login, email verification, 
-password reset and account settings works. Made by Mia"""
+
+"""Dylan, Mia and outside source, handles the authentication tests"""
 
 import sqlite3
 import tempfile

@@ -1,4 +1,4 @@
-"""Tests for generation with progress: /api/generation-jobs/."""
+"""Dylan, Tests for generation with progress: /api/generation-jobs/."""
 
 import tempfile
 import threading

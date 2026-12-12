@@ -1,4 +1,4 @@
-"""Tests for saved games: games/store.py and GET /api/games."""
+"""Dylan, Tests for saved games: games/store.py and GET /api/games."""
 
 from contextlib import closing
 import tempfile

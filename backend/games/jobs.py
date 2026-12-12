@@ -1,9 +1,5 @@
-"""Track games being generated, so the website can show which stage each is on.
+"""Dylan and outside source, tracks games being generated, so the website can show which stage each is on.
 
-A job runs in a background thread. The Generating page asks for its status
-every second (GET /api/generation-jobs/<id>) until it is done or has failed.
-Jobs live in memory only, until we have a database: restarting the backend
-forgets them.
 """
 
 import threading

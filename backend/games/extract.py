@@ -1,4 +1,4 @@
-"""Turn uploaded lesson files into plain text for the AI pipeline.
+"""Dylan and outside source, turns uploaded lesson files into plain text for the AI pipeline.
 
 Supports .txt, .pdf (including scanned pages, read with OCR), .docx and .pptx.
 Uses open-source libraries: pypdf (PDF text), pypdfium2 + RapidOCR (scanned

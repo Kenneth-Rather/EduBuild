@@ -1,12 +1,5 @@
-"""HTTP routes for saved games.
+"""Dylan, and outside source, HTTP routes for saved games.
 
-GET    /api/games        the logged-in teacher's games, newest first (no questions)
-GET    /api/games/<id>   one game with its questions (no login: students use this)
-DELETE /api/games/<id>   delete one of the logged-in teacher's games
-PUT    /api/games/<id>/questions   save edited questions as the game's next version
-GET    /api/games/<id>/versions   list the logged-in teacher's versions
-POST   /api/games/<id>/versions/<number>/restore   restore a version as a new version
-PUT    /api/games/<id>/publication   turn the share link on or off
 """
 
 from uuid import uuid4

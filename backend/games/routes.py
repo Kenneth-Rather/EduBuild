@@ -1,8 +1,4 @@
-"""HTTP routes for game generation.
-
-POST /api/generation-jobs/       start building a game; replies right away with a job id
-GET  /api/generation-jobs/<id>   which stage that game is on, and the questions when done
-POST /api/generate-game/         older one-shot version: replies only when the game is done
+"""Dylan and outside source, HTTP routes for game generation.
 """
 
 from fastapi import APIRouter, Request

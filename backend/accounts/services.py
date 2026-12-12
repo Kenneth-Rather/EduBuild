@@ -1,4 +1,5 @@
-"""Made by Mia"""
+
+"""Made by Dylan and Mia"""
 
 import base64
 import hashlib

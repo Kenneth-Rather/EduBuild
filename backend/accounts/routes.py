@@ -1,4 +1,5 @@
-"""Made by Mia"""
+
+"""Dylan, Mia and outside source, handles the autherication routes"""
 
 import os
 
